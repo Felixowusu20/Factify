@@ -29,17 +29,17 @@ interface AdminStore {
   ) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   loadCmsData: () => Promise<void>;
-  updatePageField: (pageId: string, fieldId: string, value: string | number) => Promise<void>;
-  updatePageStatus: (pageId: string, status: 'published' | 'draft') => Promise<void>;
+  updatePageField: (pageId: string, fieldId: string, value: string | number) => Promise<boolean>;
+  updatePageStatus: (pageId: string, status: 'published' | 'draft') => Promise<boolean>;
   updateArticle: (id: string, data: Partial<CMSArticle>) => Promise<void>;
   deleteArticle: (id: string) => Promise<void>;
   addArticle: (article: Omit<CMSArticle, 'id'>) => Promise<void>;
   updateTestimonial: (id: string, data: Partial<CMSTestimonial>) => Promise<void>;
   deleteTestimonial: (id: string) => Promise<void>;
   addTestimonial: (testimonial: Omit<CMSTestimonial, 'id'>) => Promise<void>;
-  updateTeamMember: (id: string, data: Partial<CMSTeamMember>) => Promise<void>;
-  deleteTeamMember: (id: string) => Promise<void>;
-  addTeamMember: (member: Omit<CMSTeamMember, 'id'>) => Promise<void>;
+  updateTeamMember: (id: string, data: Partial<CMSTeamMember>) => Promise<boolean>;
+  deleteTeamMember: (id: string) => Promise<boolean>;
+  addTeamMember: (member: Omit<CMSTeamMember, 'id'>) => Promise<boolean>;
   updateSiteSettings: (settings: Partial<CMSSiteSettings>) => Promise<boolean>;
 }
 
