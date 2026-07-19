@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { Lock, Save, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,9 +12,16 @@ import { defaultSiteSettings } from '@/lib/cms/defaults';
 import type { CMSSiteSettings } from '@/types';
 
 export default function CMSSettingsForm() {
-  const { siteSettings, updateSiteSettings } = useAdminStore();
+  const { siteSettings, updateSiteSettings, loadCmsData } = useAdminStore();
   const [form, setForm] = useState<CMSSiteSettings>(defaultSiteSettings);
   const [saved, setSaved] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirmation, setResetConfirmation] = useState('');
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     if (siteSettings) setForm(siteSettings);
@@ -24,6 +32,64 @@ export default function CMSSettingsForm() {
     if (ok) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (newPassword !== confirmPassword) {
+      toast.error('New passwords do not match');
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const response = await fetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        toast.error(result.error ?? 'Failed to change password');
+        return;
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Admin password changed');
+    } catch {
+      toast.error('Failed to change password');
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  const handleResetData = async () => {
+    setResetting(true);
+    try {
+      const response = await fetch('/api/admin/reset-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: resetPassword,
+          confirmation: resetConfirmation,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        toast.error(result.error ?? 'Failed to reset site data');
+        return;
+      }
+
+      setResetPassword('');
+      setResetConfirmation('');
+      await loadCmsData();
+      toast.success('All site data was reset to defaults');
+    } catch {
+      toast.error('Failed to reset site data');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -120,6 +186,117 @@ export default function CMSSettingsForm() {
         <Save className="h-4 w-4" />
         {saved ? 'Saved!' : 'Save Settings'}
       </Button>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Lock className="h-5 w-5" />
+            Admin Password
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-factify-gray-dark">
+            Change the password used to sign in to this admin account.
+          </p>
+          <div>
+            <Label htmlFor="current-password">Current password</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="new-password">New password</Label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="mt-1.5"
+              minLength={8}
+            />
+          </div>
+          <div>
+            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className="mt-1.5"
+              minLength={8}
+            />
+          </div>
+          <Button
+            variant="navy"
+            onClick={handleChangePassword}
+            disabled={
+              changingPassword ||
+              !currentPassword ||
+              newPassword.length < 8 ||
+              !confirmPassword
+            }
+          >
+            <Lock className="h-4 w-4" />
+            {changingPassword ? 'Changing Password...' : 'Change Password'}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-red-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base text-red-700">
+            <Trash2 className="h-5 w-5" />
+            Danger Zone
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <p className="font-medium text-factify-navy">Reset all site data</p>
+            <p className="mt-1 text-sm text-factify-gray-dark">
+              Permanently deletes verification reports, articles, testimonials, and team members,
+              then restores pages and site settings to their defaults. Your admin account is kept.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="reset-password">Admin password</Label>
+            <Input
+              id="reset-password"
+              type="password"
+              autoComplete="current-password"
+              value={resetPassword}
+              onChange={(event) => setResetPassword(event.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="reset-confirmation">
+              Type <span className="font-bold">RESET</span> to confirm
+            </Label>
+            <Input
+              id="reset-confirmation"
+              value={resetConfirmation}
+              onChange={(event) => setResetConfirmation(event.target.value)}
+              className="mt-1.5"
+              placeholder="RESET"
+            />
+          </div>
+          <Button
+            variant="destructive"
+            onClick={handleResetData}
+            disabled={resetting || !resetPassword || resetConfirmation !== 'RESET'}
+          >
+            <Trash2 className="h-4 w-4" />
+            {resetting ? 'Resetting Site Data...' : 'Reset All Site Data'}
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }
