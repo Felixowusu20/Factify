@@ -122,12 +122,12 @@ export default function DashboardPage() {
           >
             <div className="flex items-center gap-2 mb-6">
               <PieChart className="h-5 w-5 text-factify-gold" />
-              <h2 className="text-lg font-semibold text-factify-navy">Credibility Distribution</h2>
+              <h2 className="text-lg font-semibold text-factify-navy">Source Coverage Distribution</h2>
             </div>
             <div className="space-y-4">
-              <ConfidenceMeter value={credibilityDistribution.high} label="High Credibility Sources" size="lg" />
-              <ConfidenceMeter value={credibilityDistribution.medium} label="Medium Credibility Sources" size="lg" />
-              <ConfidenceMeter value={credibilityDistribution.low} label="Low Credibility Sources" size="lg" />
+              <ConfidenceMeter value={credibilityDistribution.high} label="High Recognized Coverage" size="lg" />
+              <ConfidenceMeter value={credibilityDistribution.medium} label="Medium Recognized Coverage" size="lg" />
+              <ConfidenceMeter value={credibilityDistribution.low} label="Low Recognized Coverage" size="lg" />
             </div>
           </motion.div>
         </div>

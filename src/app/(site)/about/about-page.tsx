@@ -12,17 +12,9 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { defaultSiteSettings } from '@/lib/cms/defaults';
 import AnimatedCounter from '@/components/factify/animated-counter';
 import TeamSection from '@/components/factify/team-section';
-import type { CMSTeamMember } from '@/types';
-
-const platformStats = [
-  { value: defaultSiteSettings.statVerifications, suffix: '+', label: 'News Verifications' },
-  { value: defaultSiteSettings.statAccuracy, suffix: '%', label: 'Verification Accuracy' },
-  { value: defaultSiteSettings.statSources, suffix: '+', label: 'Trusted News Sources' },
-  { value: 24, suffix: '/7', label: 'AI Monitoring' },
-];
+import type { CMSTeamMember, PlatformStats } from '@/types';
 
 const values = [
   {
@@ -55,9 +47,22 @@ interface AboutPageProps {
   teamMembers: CMSTeamMember[];
   teamHeadline: string;
   teamSubheadline: string;
+  platformStats: PlatformStats;
 }
 
-export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }: AboutPageProps) {
+export default function AboutPage({
+  teamMembers,
+  teamHeadline,
+  teamSubheadline,
+  platformStats,
+}: AboutPageProps) {
+  const stats = [
+    { value: platformStats.verifications, suffix: '', label: 'Completed Verifications' },
+    { value: platformStats.conclusiveReports, suffix: '', label: 'Conclusive Reports' },
+    { value: platformStats.uniqueSources, suffix: '', label: 'Sources Referenced' },
+    { value: platformStats.activeEvidenceProviders, suffix: '', label: 'Live Evidence Providers' },
+  ];
+
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -77,8 +82,8 @@ export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }
             </h1>
             <p className="text-lg text-factify-gray-dark leading-relaxed">
               Factify is an AI-powered news verification platform that analyzes articles, headlines,
-              claims, and URLs using source credibility analysis, fact-checking methodologies, and
-              cross-referencing from trusted news outlets worldwide.
+              claims, and URLs using live evidence search, corroboration analysis, and
+              cross-referencing across independent publishers.
             </p>
           </motion.div>
         </div>
@@ -88,7 +93,7 @@ export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }
       <section className="py-16 bg-factify-navy text-white">
         <div className="wrapper">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {platformStats.map((stat, index) => (
+            {stats.map((stat, index) => (
               <motion.div
                 key={stat.label}
                 initial={{ opacity: 0, y: 20 }}
@@ -125,14 +130,13 @@ export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }
                   researchers, educators, and everyday citizens.
                 </p>
                 <p>
-                  We combine artificial intelligence with rigorous source credibility analysis to
+                  We combine artificial intelligence with evidence and corroboration analysis to
                   deliver transparent verification reports. Every verdict comes with supporting
                   evidence, contradicting sources, and a clear explanation of our reasoning.
                 </p>
                 <p>
-                  Our platform monitors 500+ trusted news sources around the clock, helping users
-                  stay ahead of viral fake news and make informed decisions about the information
-                  they consume and share.
+                  Our platform searches connected news and web providers when a verification is
+                  requested, then links every finding back to the evidence used in the report.
                 </p>
               </div>
             </motion.div>
@@ -192,11 +196,13 @@ export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }
         </div>
       </section>
 
-      <TeamSection
-        members={teamMembers}
-        headline={teamHeadline}
-        subheadline={teamSubheadline}
-      />
+      {teamMembers.length > 0 && (
+        <TeamSection
+          members={teamMembers}
+          headline={teamHeadline}
+          subheadline={teamSubheadline}
+        />
+      )}
 
       {/* CTA */}
       <section className="py-20 gradient-navy">
@@ -210,7 +216,7 @@ export default function AboutPage({ teamMembers, teamHeadline, teamSubheadline }
               Ready to Start Verifying?
             </h2>
             <p className="text-white/70 mb-8 max-w-xl mx-auto">
-              Join thousands of professionals who trust Factify to combat misinformation every day.
+              Check a headline, article, URL, or claim against live evidence before sharing it.
             </p>
             <Button size="lg" asChild>
               <Link href="/verify">

@@ -13,15 +13,15 @@ export interface VerificationDisplay {
 }
 
 export function getVerificationDisplay(verification: Verification): VerificationDisplay {
-  const { classification, credibility, confidence, evidenceStrength, verdict } = verification;
+  const { classification, sourceCoverage, confidence, evidenceStrength, verdict } = verification;
 
   if (classification === 'Real News') {
     return {
       badge: 'Strong sources',
       tone: 'positive',
-      headline: `${credibility}% source credibility`,
-      detail: `Backed by trusted outlets in our scan. Confidence ${confidence}%. Run a full report to confirm every detail.`,
-      shortMetric: `${credibility}% credible`,
+      headline: `${sourceCoverage}% recognized-source coverage`,
+      detail: `Corroborated across independent sources in this scan. Confidence ${confidence}%. Run a full report to confirm every detail.`,
+      shortMetric: `${sourceCoverage}% coverage`,
     };
   }
 
@@ -29,18 +29,18 @@ export function getVerificationDisplay(verification: Verification): Verification
     return {
       badge: 'Review recommended',
       tone: 'caution',
-      headline: `${credibility}% source credibility`,
-      detail: `Limited support from trusted sources in this scan (${evidenceStrength}% evidence). Verdict so far: ${verdict}. Open the full report before you share.`,
-      shortMetric: `${credibility}% credible`,
+      headline: `${sourceCoverage}% recognized-source coverage`,
+      detail: `Limited corroboration in this scan (${evidenceStrength}% evidence). Verdict so far: ${verdict}. Open the full report before you share.`,
+      shortMetric: `${sourceCoverage}% coverage`,
     };
   }
 
   return {
     badge: 'Needs more checks',
     tone: 'neutral',
-    headline: `${credibility}% source credibility`,
+    headline: `${sourceCoverage}% recognized-source coverage`,
     detail: `Our first pass is inconclusive (confidence ${confidence}%). Use the full report to see all sources and the latest verdict.`,
-    shortMetric: `${credibility}% credible`,
+    shortMetric: `${sourceCoverage}% coverage`,
   };
 }
 

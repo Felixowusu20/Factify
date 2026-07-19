@@ -68,30 +68,6 @@ export default function CMSSettingsForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Platform Statistics</CardTitle>
-        </CardHeader>
-        <CardContent className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <Label>Verifications Count</Label>
-            <Input type="number" value={form.statVerifications} onChange={(e) => setForm({ ...form, statVerifications: Number(e.target.value) })} className="mt-1.5" />
-          </div>
-          <div>
-            <Label>Accuracy (%)</Label>
-            <Input type="number" value={form.statAccuracy} onChange={(e) => setForm({ ...form, statAccuracy: Number(e.target.value) })} className="mt-1.5" />
-          </div>
-          <div>
-            <Label>Trusted Sources</Label>
-            <Input type="number" value={form.statSources} onChange={(e) => setForm({ ...form, statSources: Number(e.target.value) })} className="mt-1.5" />
-          </div>
-          <div>
-            <Label>AI Monitoring</Label>
-            <Input value={form.statMonitoring} onChange={(e) => setForm({ ...form, statMonitoring: e.target.value })} className="mt-1.5" />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle className="text-base">Call to Action</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

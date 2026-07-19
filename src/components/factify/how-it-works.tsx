@@ -15,13 +15,12 @@ const steps = [
     step: 2,
     icon: Brain,
     title: 'AI Analysis',
-    description: 'Factify evaluates source credibility, evidence, language patterns, and cross-references trusted outlets.',
+    description: 'Factify searches connected evidence providers and compares relevant reports from independent publishers.',
     details: [
-      'Source credibility',
-      'Supporting evidence',
-      'Language patterns',
+      'Live evidence search',
+      'Cross-source corroboration',
       'Related news reports',
-      'Fact-check databases',
+      'Source links and excerpts',
     ],
   },
   {

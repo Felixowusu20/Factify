@@ -8,6 +8,7 @@ import TrendCard from '@/components/factify/trend-card';
 import TeamSection from '@/components/factify/team-section';
 import { prisma } from '@/lib/db';
 import { getTrendingMisinformation } from '@/lib/analytics/dashboard';
+import { getPlatformStats } from '@/lib/analytics/platform-stats';
 import { getPublishedTeamMembers } from '@/lib/cms/team';
 import { getSiteSettings } from '@/lib/cms/settings';
 import { mapDbTestimonialToTpl } from '@/lib/cms/mappers';
@@ -19,18 +20,19 @@ function testimonialToDisplay(t: { id: string; name: string; role: string; organ
 }
 
 export default async function HomePage() {
-  const [testimonials, trending, settings, teamMembers] = await Promise.all([
+  const [testimonials, trending, settings, teamMembers, platformStats] = await Promise.all([
     prisma.cmsTestimonial.findMany({ where: { status: 'published' }, take: 6 }),
     getTrendingMisinformation(),
     getSiteSettings(),
     getPublishedTeamMembers(),
+    getPlatformStats(),
   ]);
   const displayTestimonials = testimonials.map((t) => testimonialToDisplay(mapDbTestimonialToTpl(t)));
 
   return (
     <>
-      <HeroSection settings={settings} />
-      <StatsSection settings={settings} />
+      <HeroSection settings={settings} stats={platformStats} />
+      <StatsSection stats={platformStats} />
       <HowItWorks />
       <FeaturesSection />
 

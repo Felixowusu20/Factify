@@ -2,19 +2,13 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { TrendingUp, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { TrendingFakeNews } from '@/types';
 
 interface TrendCardProps {
   trend: TrendingFakeNews;
   index?: number;
-}
-
-function getSpreadColor(level: string) {
-  if (level === 'Viral') return 'error';
-  if (level === 'High') return 'warning';
-  return 'neutral';
 }
 
 export default function TrendCard({ trend, index = 0 }: TrendCardProps) {
@@ -31,10 +25,6 @@ export default function TrendCard({ trend, index = 0 }: TrendCardProps) {
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2 mb-1">
           <h4 className="font-semibold text-factify-navy text-sm">{trend.title}</h4>
-          <Badge variant={getSpreadColor(trend.spreadLevel)}>
-            <TrendingUp className="h-3 w-3 mr-1" />
-            {trend.spreadLevel}
-          </Badge>
         </div>
         <p className="text-xs text-factify-gray-dark line-clamp-2 mb-2">{trend.claim}</p>
         <div className="flex flex-wrap items-center gap-3 text-xs text-factify-gray-dark">

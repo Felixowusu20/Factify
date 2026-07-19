@@ -37,8 +37,8 @@ export default function Footer() {
               </div>
             </Link>
             <p className="text-sm text-white/70 max-w-sm leading-relaxed">
-              Helping users verify information before believing or sharing it. AI-powered news
-              verification trusted by journalists, researchers, and everyday users.
+              Helping users verify information before believing or sharing it through live
+              evidence search and transparent source links.
             </p>
             <div className="flex gap-3 mt-6">
               {[Share2, Globe, Mail].map((Icon, i) => (

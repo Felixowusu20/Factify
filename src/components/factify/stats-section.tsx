@@ -2,18 +2,18 @@
 
 import { motion } from 'framer-motion';
 import AnimatedCounter from './animated-counter';
-import type { CMSSiteSettings } from '@/types';
+import type { PlatformStats } from '@/types';
 
 interface StatsSectionProps {
-  settings?: CMSSiteSettings;
+  stats: PlatformStats;
 }
 
-export default function StatsSection({ settings }: StatsSectionProps) {
+export default function StatsSection({ stats }: StatsSectionProps) {
   const platformStats = [
-    { value: settings?.statVerifications ?? 100000, suffix: '+', label: 'News Verifications' },
-    { value: settings?.statAccuracy ?? 95, suffix: '%', label: 'Verification Accuracy' },
-    { value: settings?.statSources ?? 500, suffix: '+', label: 'Trusted News Sources' },
-    { value: 24, suffix: '/7', label: 'AI Monitoring' },
+    { value: stats.verifications, suffix: '', label: 'Completed Verifications' },
+    { value: stats.conclusiveReports, suffix: '', label: 'Conclusive Reports' },
+    { value: stats.uniqueSources, suffix: '', label: 'Sources Referenced' },
+    { value: stats.activeEvidenceProviders, suffix: '', label: 'Live Evidence Providers' },
   ];
 
   return (

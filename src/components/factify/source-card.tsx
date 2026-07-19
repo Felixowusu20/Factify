@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getSourceById } from '@/lib/sources';
 import type { VerificationSource } from '@/types';
-import CredibilityBadge from './credibility-badge';
 
 interface SourceCardProps {
   source: VerificationSource;
@@ -50,7 +49,6 @@ export default function SourceCard({ source, index = 0 }: SourceCardProps) {
             {source.url}
           </a>
           <div className="flex flex-wrap items-center gap-4 mb-3">
-            <CredibilityBadge score={source.credibilityScore} size="sm" />
             <span className="text-xs text-factify-gray-dark">Published: {source.publishedAt}</span>
           </div>
           <Badge variant={getStanceVariant(source.stance)}>{source.stance}</Badge>

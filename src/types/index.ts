@@ -8,7 +8,6 @@ export interface NewsSource {
   name: string;
   domain: string;
   logo: string;
-  defaultCredibility: number;
   category: SourceCategory;
 }
 
@@ -17,7 +16,6 @@ export interface VerificationSource {
   sourceId: string;
   url: string;
   publishedAt: string;
-  credibilityScore: number;
   stance: SourceStance;
   category: SourceCategory;
   excerpt?: string;
@@ -38,7 +36,7 @@ export interface NewsArticle {
 export interface NewsSearchResult extends NewsArticle {
   verification: {
     classification: 'Real News' | 'Fake News' | 'Unverified';
-    credibility: number;
+    sourceCoverage: number;
     confidence: number;
     evidenceStrength: number;
     riskLevel: RiskLevel;
@@ -66,8 +64,6 @@ export interface TrendingFakeNews {
   id: string;
   title: string;
   claim: string;
-  spreadLevel: 'Viral' | 'High' | 'Moderate' | 'Emerging';
-  platforms: string[];
   detectedAt: string;
   verdict: Verdict;
   reportId: string;
@@ -150,6 +146,13 @@ export interface CMSSiteSettings {
   teamHeadline: string;
   teamSubheadline: string;
   showTeamOnHome: boolean;
+}
+
+export interface PlatformStats {
+  verifications: number;
+  conclusiveReports: number;
+  uniqueSources: number;
+  activeEvidenceProviders: number;
 }
 
 export interface DashboardSummary {
