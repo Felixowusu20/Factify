@@ -1,10 +1,11 @@
-name: Factify CI
+name: Factify CI/CD
 
 on:
   push:
     branches:
       - main
       - develop
+
   pull_request:
     branches:
       - main
@@ -15,14 +16,35 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "20"
+  NODE_VERSION: "20.19.0"
+  DATABASE_URL: postgresql://factify:factify@localhost:5432/factify
+  AUTH_SECRET: ci-secret-change-me
 
 jobs:
-  quality-checks:
-    name: Lint • Typecheck • Build
+  build-test-deploy:
+    name: Build • Test • Deploy
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: factify
+          POSTGRES_PASSWORD: factify
+          POSTGRES_DB: factify
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd="pg_isready -U factify"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
     steps:
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -37,17 +59,38 @@ jobs:
 
       - name: Generate Prisma Client
         run: npx prisma generate
-        continue-on-error: true
 
-      - name:  Run ESLint
+      - name: Run Database Migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed Database
+        run: npm run seed --if-present
+
+      - name:  Lint
         run: npm run lint
 
       - name:  Type Check
-        run: npm run typecheck
-        continue-on-error: true
+        run: npm run typecheck --if-present
 
-      - name:  Build Project
+      - name: Run Tests
+        run: npm test --if-present
+
+      - name: Build Next.js Application
         run: npm run build
 
-      - name:  Run Tests
-        run: npm test --if-present
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: .next
+          retention-days: 7
+
+      - name:  Deploy to Vercel
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: amondnet/vercel-action@v25
+
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: "--prod"
