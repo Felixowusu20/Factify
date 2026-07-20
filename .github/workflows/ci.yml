@@ -5,20 +5,21 @@ on:
     branches:
       - main
       - develop
-
   pull_request:
     branches:
       - main
       - develop
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: factify-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   NODE_VERSION: "20.19.0"
-  DATABASE_URL: postgresql://factify:factify@localhost:5432/factify
-  AUTH_SECRET: ci-secret-change-me
+  # Matches the Postgres service below. Required at build time because
+  # home/about/dashboard pages query Prisma during Next.js static generation.
+  DATABASE_URL: postgresql://factify:factify@127.0.0.1:5432/factify
+  AUTH_SECRET: ci-placeholder-secret-at-least-32-chars
 
 jobs:
   build-test-deploy:
@@ -28,24 +29,20 @@ jobs:
     services:
       postgres:
         image: postgres:16
-
         env:
           POSTGRES_USER: factify
           POSTGRES_PASSWORD: factify
           POSTGRES_DB: factify
-
         ports:
           - 5432:5432
-
         options: >-
-          --health-cmd="pg_isready -U factify"
+          --health-cmd="pg_isready -U factify -d factify"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
 
     steps:
-
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -54,43 +51,44 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm ci
 
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Run Database Migrations
-        run: npx prisma migrate deploy
+      # This project syncs schema with db push (no prisma/migrations history yet).
+      - name: Sync database schema
+        run: npx prisma db push
 
-      - name: Seed Database
-        run: npm run seed --if-present
+      - name: Seed database
+        run: npm run db:seed
 
-      - name:  Lint
+      - name: Lint
         run: npm run lint
 
-      - name:  Type Check
-        run: npm run typecheck --if-present
+      - name: Type check
+        run: npm run typecheck
 
-      - name: Run Tests
+      - name: Run tests
         run: npm test --if-present
 
-      - name: Build Next.js Application
+      - name: Build Next.js application
         run: npm run build
 
-      - name: Upload Build Artifact
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: next-build
           path: .next
           retention-days: 7
 
-      - name:  Deploy to Vercel
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: amondnet/vercel-action@v25
-
+      - name: Deploy to Vercel
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: amondnet/vercel-action@v42
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
           vercel-args: "--prod"
+          working-directory: ./
