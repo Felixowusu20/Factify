@@ -1,12 +1,4 @@
 import type { EvidenceItem } from '@/types';
-import type { NewsClassification } from '@/lib/verification/quick-verify';
-
-const PLACEHOLDER_IMAGES = [
-  'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&q=80',
-  'https://images.unsplash.com/photo-1495020689067-958852a7765e?w=800&q=80',
-  'https://images.unsplash.com/photo-1586339949916-3e9457bef6d3?w=800&q=80',
-  'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80',
-];
 
 export function isValidImageUrl(url?: string): url is string {
   if (!url || url === 'null' || url.includes('placeholder')) return false;
@@ -102,19 +94,17 @@ function findPoolImage(item: EvidenceItem, pool: EvidenceItem[]): string | undef
 
 export async function resolveHeadlineImage(
   item: EvidenceItem,
-  pool: EvidenceItem[],
-  classification: NewsClassification,
-  index: number
+  pool: EvidenceItem[]
 ): Promise<string> {
   if (isValidImageUrl(item.imageUrl)) return item.imageUrl;
 
   const poolImage = findPoolImage(item, pool);
   if (poolImage) return poolImage;
 
-  if (classification === 'Real News' && item.url) {
+  if (item.url) {
     const ogImage = await fetchArticleOgImage(item.url);
     if (ogImage) return ogImage;
   }
 
-  return PLACEHOLDER_IMAGES[index % PLACEHOLDER_IMAGES.length];
+  return '';
 }

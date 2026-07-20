@@ -2,20 +2,25 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, Shield, CheckCircle2, Globe, Brain } from 'lucide-react';
+import { ArrowRight, Shield, CheckCircle2, Globe, Brain, Search, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchBar from './search-bar';
-import type { CMSSiteSettings } from '@/types';
+import type { CMSSiteSettings, PlatformStats } from '@/types';
 
 interface HeroSectionProps {
   settings?: CMSSiteSettings;
+  stats: PlatformStats;
 }
 
-export default function HeroSection({ settings }: HeroSectionProps) {
+export default function HeroSection({ settings, stats }: HeroSectionProps) {
   const headline = settings?.heroHeadline ?? 'Verify News Before You Believe It';
   const subheadline = settings?.heroSubheadline ?? 'Factify uses AI and trusted news sources to analyze articles, claims, and URLs, helping you identify misinformation and discover the truth behind every story.';
-  const accuracy = settings?.statAccuracy ?? 95;
-  const sources = settings?.statSources ?? 500;
+  const processSteps = [
+    { icon: Search, label: 'Search live evidence providers' },
+    { icon: Globe, label: 'Compare independent reporting' },
+    { icon: Scale, label: 'Evaluate evidence and context' },
+    { icon: CheckCircle2, label: 'Save a transparent report' },
+  ];
 
   return (
     <section className="relative overflow-hidden hero-pattern pt-10 pb-16 sm:pt-16 sm:pb-24 lg:pt-24 lg:pb-32">
@@ -55,8 +60,8 @@ export default function HeroSection({ settings }: HeroSectionProps) {
 
             <div className="mt-10 flex flex-wrap gap-6 text-sm text-factify-gray-dark">
               {[
-                { icon: CheckCircle2, text: `${accuracy}% Accuracy` },
-                { icon: Globe, text: `${sources}+ Sources` },
+                { icon: CheckCircle2, text: `${stats.verifications} Verifications` },
+                { icon: Globe, text: `${stats.uniqueSources} Sources Referenced` },
                 { icon: Brain, text: 'AI Analysis' },
               ].map(({ icon: Icon, text }) => (
                 <div key={text} className="flex items-center gap-2">
@@ -80,16 +85,21 @@ export default function HeroSection({ settings }: HeroSectionProps) {
                 <div className="h-3 w-3 rounded-full bg-green-400" />
                 <span className="ml-2 text-xs text-factify-gray-dark">AI Analysis Engine</span>
               </div>
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div className="p-4 rounded-lg bg-factify-navy/5 border border-factify-gray">
-                  <p className="text-xs text-factify-gray-dark mb-1">Analyzing claim...</p>
-                  <p className="text-sm font-medium text-factify-navy">
-                    &quot;Government announces free electricity for all citizens&quot;
-                  </p>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="h-2 w-2 rounded-full bg-green-500" />
+                    <p className="text-xs text-factify-gray-dark">
+                      {stats.activeEvidenceProviders} evidence providers connected
+                    </p>
+                  </div>
                 </div>
-                <div className="p-3 rounded-lg gradient-gold text-center">
-                  <p className="text-sm font-bold text-factify-navy">Verdict: Likely False</p>
-                </div>
+                {processSteps.map(({ icon: Icon, label }) => (
+                  <div key={label} className="flex items-center gap-3 rounded-lg border border-factify-gray px-4 py-3">
+                    <Icon className="h-4 w-4 text-factify-gold" />
+                    <span className="text-sm font-medium text-factify-navy">{label}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </motion.div>

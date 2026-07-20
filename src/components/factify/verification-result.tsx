@@ -56,7 +56,7 @@ export default function VerificationResult({ report }: VerificationResultProps) 
 
         <div className="grid sm:grid-cols-2 gap-4 mb-6">
           <ConfidenceMeter value={report.confidence} label="Confidence" size="lg" />
-          <ConfidenceMeter value={report.sourceCredibility} label="Source Credibility" size="lg" />
+          <ConfidenceMeter value={report.sourceCredibility} label="Recognized-Source Coverage" size="lg" />
           <ConfidenceMeter value={report.evidenceStrength} label="Evidence Strength" size="lg" />
           <div className="flex flex-col justify-center">
             <span className="text-xs font-medium text-factify-navy mb-1.5">Risk Level</span>
@@ -99,7 +99,7 @@ export default function VerificationResult({ report }: VerificationResultProps) 
           </h3>
         </div>
         <p className="text-sm text-factify-gray-dark mb-6">
-          All sources analyzed during this verification, with credibility scores and stance indicators.
+          All sources analyzed during this verification, with links and stance indicators.
         </p>
         <div className="space-y-4">
           {report.sources.map((source, index) => (

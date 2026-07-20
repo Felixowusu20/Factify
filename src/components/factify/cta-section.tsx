@@ -14,7 +14,7 @@ interface CTASectionProps {
 
 export default function CTASection({
   headline = 'Discover the Truth Behind Every Story',
-  description = 'Join thousands of journalists, researchers, and everyday users who trust Factify to verify news before sharing.',
+  description = 'Check a headline, article, URL, or claim against live evidence before sharing it.',
   buttonText = 'Start Verifying News',
   buttonHref = '/verify',
 }: CTASectionProps) {

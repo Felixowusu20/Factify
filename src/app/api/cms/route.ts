@@ -248,7 +248,7 @@ export async function PATCH(request: Request) {
     console.error('CMS PATCH error:', error);
     const message =
       error instanceof Error && error.message.includes('does not exist')
-        ? 'Database schema is out of date. Run npm run db:push on your database.'
+        ? 'Database schema is out of date. Run npm run db:push or npx prisma db push on your database.'
         : 'Failed to update item';
     return NextResponse.json({ error: message }, { status: 500 });
   }

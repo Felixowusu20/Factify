@@ -53,8 +53,21 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
     router.push('/admin/login');
   };
 
-  const isActive = (href: string, exact?: boolean) =>
-    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string, exact?: boolean) => {
+    if (exact) return pathname === href;
+    if (pathname === href) return true;
+    if (!pathname.startsWith(`${href}/`)) return false;
+
+    // Prefer the most specific matching nav item (e.g. Pages over CMS).
+    const hasMoreSpecificMatch = navItems.some(
+      (item) =>
+        item.href !== href &&
+        item.href.startsWith(`${href}/`) &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`))
+    );
+
+    return !hasMoreSpecificMatch;
+  };
 
   return (
     <aside className="flex h-full w-64 flex-col border-r border-factify-gray bg-factify-navy text-white">
@@ -81,7 +94,7 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
                   className={cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                     active
-                      ? 'bg-factify-gold text-factify-navy'
+                      ? 'bg-factify-gold text-factify-navy hover:bg-factify-gold hover:text-factify-navy'
                       : 'text-white/70 hover:bg-white/10 hover:text-white'
                   )}
                 >

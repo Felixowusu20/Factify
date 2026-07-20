@@ -12,7 +12,7 @@ const verificationSchema = z.object({
   verdict: z.enum(['Likely True', 'Likely False', 'Unverified', 'Partially True', 'Misleading']),
   confidence: z.number().min(0).max(100),
   riskLevel: z.enum(['Low', 'Medium', 'High', 'Critical']),
-  sourceCredibility: z.number().min(0).max(100),
+  sourceCoverage: z.number().min(0).max(100),
   evidenceStrength: z.number().min(0).max(100),
   aiExplanation: z.string(),
   recommendations: z.array(z.string()).min(2).max(6),
@@ -63,14 +63,13 @@ function mapSources(
 
   return aiSources.map((source, index) => {
     const evidenceItem = evidenceByUrl.get(source.url.split('?')[0]);
-    const { sourceId, credibility, category } = resolveSourceFromUrl(source.url);
+    const { sourceId, category } = resolveSourceFromUrl(source.url);
 
     return {
       id: `src-${index + 1}`,
       sourceId,
       url: source.url,
       publishedAt: formatDate(evidenceItem?.publishedAt ?? new Date().toISOString()),
-      credibilityScore: credibility,
       stance: source.stance,
       category,
       excerpt: source.excerpt ?? evidenceItem?.excerpt,
@@ -124,6 +123,7 @@ export async function verifyClaim(
     const { object } = await generateObject({
       model: AI_MODEL,
       schema: verificationSchema,
+      maxRetries: 1,
       prompt: `You are Factify, a news verification AI. Analyze the following claim using ONLY the evidence provided.
 
 CLAIM (${mode}):
@@ -134,6 +134,7 @@ ${evidenceContext || 'No external evidence was retrieved.'}
 
 Instructions:
 - Base your verdict strictly on the evidence above
+- Score sourceCoverage by the breadth of relevant, independent evidence; do not invent outlet ratings
 - Assign stance per source: Supports Claim, Contradicts Claim, Neutral, or Contradicts Trusted Sources
 - Prefer wire services and mainstream outlets when assessing credibility
 - If evidence is insufficient, verdict must be "Unverified"
@@ -148,18 +149,13 @@ Instructions:
   }
 
   const sources = mapSources(analysis.sources, evidence);
-  const sourceCredibility =
-    sources.length > 0
-      ? Math.round(sources.reduce((sum, s) => sum + s.credibilityScore, 0) / sources.length)
-      : analysis.sourceCredibility;
-
   const reportData = {
     claim,
     summary: analysis.summary,
     verdict: analysis.verdict,
     confidence: analysis.confidence,
     riskLevel: analysis.riskLevel,
-    sourceCredibility,
+    sourceCredibility: analysis.sourceCoverage,
     evidenceStrength: analysis.evidenceStrength,
     aiExplanation: analysis.aiExplanation,
     recommendations: analysis.recommendations,

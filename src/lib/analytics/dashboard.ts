@@ -89,12 +89,10 @@ export async function getTrendingMisinformation(): Promise<TrendingFakeNews[]> {
     take: 6,
   });
 
-  return reports.map((report, index) => ({
+  return reports.map((report) => ({
     id: `trend-${report.id}`,
     title: report.claim.slice(0, 80) + (report.claim.length > 80 ? '...' : ''),
     claim: report.claim,
-    spreadLevel: (['Viral', 'High', 'Moderate', 'Emerging'] as const)[index % 4],
-    platforms: ['Web', 'Social Media'],
     detectedAt: formatReportDate(report.createdAt),
     verdict: report.verdict as TrendingFakeNews['verdict'],
     reportId: report.id,

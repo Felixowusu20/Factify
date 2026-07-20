@@ -237,9 +237,7 @@ export async function searchNewsArticles(query: string, category?: string): Prom
       const verification = quickVerifyArticle({ title: item.title, url: item.url }, evidence);
       const thumbnail = await resolveHeadlineImage(
         item,
-        evidence,
-        verification.classification,
-        index
+        evidence
       );
 
       return {
@@ -258,7 +256,7 @@ export async function searchNewsArticles(query: string, category?: string): Prom
         region: 'Global',
         verification: {
           classification: verification.classification,
-          credibility: verification.credibility,
+          sourceCoverage: verification.sourceCoverage,
           confidence: verification.confidence,
           evidenceStrength: verification.evidenceStrength,
           riskLevel: verification.riskLevel,

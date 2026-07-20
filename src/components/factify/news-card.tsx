@@ -52,16 +52,22 @@ export default function NewsCard({ article, index = 0 }: NewsCardProps) {
       className="rounded-xl border border-factify-gray bg-white overflow-hidden card-hover flex flex-col h-full"
     >
       <div className="relative h-40 sm:h-44 bg-factify-gray overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={article.thumbnail}
-          alt={article.title}
-          className="absolute inset-0 h-full w-full object-cover"
-          loading="lazy"
-          onError={(e) => {
-            e.currentTarget.src = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800';
-          }}
-        />
+        {article.thumbnail ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={article.thumbnail}
+            alt={article.title}
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="lazy"
+            onError={(event) => {
+              event.currentTarget.style.display = 'none';
+            }}
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-factify-navy/5">
+            <span className="text-xs font-medium text-factify-gray-dark">No publisher image</span>
+          </div>
+        )}
         <div className="absolute top-2 left-2 right-2 flex flex-wrap gap-1.5">
           <Badge variant="navy" className="text-[10px] sm:text-xs">
             {article.category}
@@ -94,7 +100,7 @@ export default function NewsCard({ article, index = 0 }: NewsCardProps) {
           )}
         >
           <p className="text-xs font-semibold text-factify-navy">Source check</p>
-          <ConfidenceMeter value={verification.credibility} label={display.headline} size="sm" />
+          <ConfidenceMeter value={verification.sourceCoverage} label={display.headline} size="sm" />
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div>
               <span className="text-factify-gray-dark block">Confidence</span>

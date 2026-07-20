@@ -90,7 +90,7 @@ export default async function ReportPage({ params }: ReportPageProps) {
           <ReportSection title="Confidence & Evidence Metrics">
             <div className="grid sm:grid-cols-3 gap-6">
               <ConfidenceMeter value={report.confidence} label="Confidence Score" size="lg" />
-              <ConfidenceMeter value={report.sourceCredibility} label="Source Credibility" size="lg" />
+              <ConfidenceMeter value={report.sourceCredibility} label="Recognized-Source Coverage" size="lg" />
               <ConfidenceMeter value={report.evidenceStrength} label="Evidence Strength" size="lg" />
             </div>
           </ReportSection>
@@ -109,7 +109,7 @@ export default async function ReportPage({ params }: ReportPageProps) {
 
           <ReportSection title="Source Analysis">
             <p>
-              Source credibility averaged {report.sourceCredibility}% across all references.
+              Recognized publishers account for {report.sourceCredibility}% of the relevant references.
               {supportingSources.length > 0 &&
                 ` ${supportingSources.length} source(s) support the claim.`}
               {contradictingSources.length > 0 &&

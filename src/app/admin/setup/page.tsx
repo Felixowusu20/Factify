@@ -9,11 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminSetupPage() {
+  let setupRequired: boolean;
+
   try {
-    const setupRequired = await isAdminSetupRequired();
-    if (!setupRequired) {
-      redirect('/admin/login');
-    }
+    setupRequired = await isAdminSetupRequired();
   } catch (error) {
     console.error('Admin setup page error:', error);
     return (
@@ -26,6 +25,10 @@ export default async function AdminSetupPage() {
         </div>
       </div>
     );
+  }
+
+  if (!setupRequired) {
+    redirect('/admin/login');
   }
 
   return <AdminSetupForm />;

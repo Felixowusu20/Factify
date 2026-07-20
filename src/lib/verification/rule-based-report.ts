@@ -1,5 +1,5 @@
 import type { EvidenceItem, VerificationReport, VerificationSource } from '@/types';
-import { getSourceName, resolveSourceFromUrl } from '@/lib/sources';
+import { resolveSourceFromUrl } from '@/lib/sources';
 import { quickVerifyArticle } from '@/lib/verification/quick-verify';
 
 function formatDate(dateStr: string): string {
@@ -22,14 +22,12 @@ function inferStance(
   claim: string,
   item: EvidenceItem
 ): VerificationSource['stance'] {
-  const cred = resolveSourceFromUrl(item.url).credibility;
+  const source = resolveSourceFromUrl(item.url);
   const claimWords = claim.toLowerCase().split(/\s+/).filter((w) => w.length > 4);
   const titleLower = item.title.toLowerCase();
   const overlap = claimWords.filter((w) => titleLower.includes(w)).length;
 
-  if (cred >= 80 && overlap >= 2) return 'Supports Claim';
-  if (cred < 50 && overlap >= 2) return 'Contradicts Claim';
-  if (cred >= 80) return 'Neutral';
+  if (source.recognized && overlap >= 2) return 'Supports Claim';
   return 'Neutral';
 }
 
@@ -40,13 +38,12 @@ export function buildRuleBasedReport(
   const analysis = quickVerifyArticle({ title: claim, url: evidence[0]?.url ?? '' }, evidence);
 
   const sources: VerificationSource[] = evidence.slice(0, 8).map((item, index) => {
-    const { sourceId, credibility, category } = resolveSourceFromUrl(item.url);
+    const { sourceId, category } = resolveSourceFromUrl(item.url);
     return {
       id: `src-${index + 1}`,
       sourceId,
       url: item.url,
       publishedAt: formatDate(item.publishedAt),
-      credibilityScore: credibility,
       stance: inferStance(claim, item),
       category,
       excerpt: item.excerpt,
@@ -58,17 +55,17 @@ export function buildRuleBasedReport(
 
   const summary =
     analysis.classification === 'Real News'
-      ? `Evidence from ${evidence.length} sources suggests this claim aligns with reporting from trusted outlets. Source credibility averaged ${analysis.credibility}%.`
+      ? `Evidence from ${evidence.length} sources shows independent coverage that aligns with this claim.`
       : analysis.classification === 'Fake News'
-        ? `Analysis of ${evidence.length} sources indicates this claim lacks support from trusted news organizations and may be misleading or false.`
+        ? `Analysis of ${evidence.length} sources indicates this claim may be misleading or false.`
         : `Factify analyzed ${evidence.length} sources. The claim could not be fully confirmed. Review supporting and contradicting sources below.`;
 
   const aiExplanation =
     analysis.classification === 'Real News'
-      ? `This claim is classified as Real News based on credibility (${analysis.credibility}%), evidence strength (${analysis.evidenceStrength}%), and corroboration from outlets such as ${getSourceName('reuters')}, ${getSourceName('bbc')}, or similar trusted sources where applicable. ${supporting} source(s) appear to support the claim.`
+      ? `This claim has independent corroboration across the retrieved evidence. Evidence strength is ${analysis.evidenceStrength}% and ${supporting} source(s) appear to support the claim.`
       : analysis.classification === 'Fake News'
-        ? `This claim is classified as Fake News because source credibility (${analysis.credibility}%) and evidence strength (${analysis.evidenceStrength}%) fall below Factify's trust thresholds, with insufficient backing from mainstream wire services. ${contradicting > 0 ? `${contradicting} source(s) may contradict the claim.` : 'No strong trusted corroboration was found.'}`
-        : `Factify retrieved ${evidence.length} articles from NewsAPI, GNews, Bing News, and Tavily. Metrics: credibility ${analysis.credibility}%, confidence ${analysis.confidence}%, evidence ${analysis.evidenceStrength}%. Manual review is recommended.`;
+        ? `The retrieved evidence contains explicit contradictions to this claim. ${contradicting} source(s) may contradict it.`
+        : `Factify retrieved ${evidence.length} articles from the connected evidence providers. Metrics: recognized-source coverage ${analysis.sourceCoverage}%, confidence ${analysis.confidence}%, evidence ${analysis.evidenceStrength}%. Manual review is recommended.`;
 
   return {
     claim,
@@ -76,7 +73,7 @@ export function buildRuleBasedReport(
     verdict: analysis.verdict,
     confidence: analysis.confidence,
     riskLevel: analysis.riskLevel,
-    sourceCredibility: analysis.credibility,
+    sourceCredibility: analysis.sourceCoverage,
     evidenceStrength: analysis.evidenceStrength,
     aiExplanation,
     recommendations: [

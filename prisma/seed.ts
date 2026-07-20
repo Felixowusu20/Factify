@@ -3,9 +3,6 @@ import { prisma } from '../src/lib/db';
 import {
   defaultSiteSettings,
   defaultCmsPages,
-  defaultCmsArticles,
-  defaultCmsTestimonials,
-  defaultCmsTeamMembers,
 } from '../src/lib/cms/defaults';
 
 async function main() {
@@ -41,43 +38,6 @@ async function main() {
         },
       });
     }
-  }
-
-  const articleCount = await prisma.cmsArticle.count();
-  if (articleCount === 0) {
-    for (const article of defaultCmsArticles) {
-      await prisma.cmsArticle.create({
-        data: {
-          title: article.title,
-          summary: article.summary,
-          sourceId: article.sourceId,
-          category: article.category,
-          region: article.region,
-          status: article.status,
-        },
-      });
-    }
-    console.log('Seeded default articles.');
-  }
-
-  const testimonialCount = await prisma.cmsTestimonial.count();
-  if (testimonialCount === 0) {
-    for (const testimonial of defaultCmsTestimonials) {
-      await prisma.cmsTestimonial.create({ data: testimonial });
-    }
-    console.log('Seeded default testimonials.');
-  }
-
-  try {
-    const teamCount = await prisma.cmsTeamMember.count();
-    if (teamCount === 0) {
-      for (const member of defaultCmsTeamMembers) {
-        await prisma.cmsTeamMember.create({ data: member });
-      }
-      console.log('Seeded default team members.');
-    }
-  } catch {
-    console.warn('Team table not ready — run npm run db:push first, then seed again.');
   }
 
   console.log('Seed complete.');
