@@ -1,6 +1,7 @@
 import { generateObject } from 'ai';
 import { z } from 'zod';
-import { getAiModel, getAiProviderName, getGeminiModelIds, getOpenAiFallbackModel, isAiAvailable } from '@/lib/ai/model';
+import { getAiModel, getAiProviderName, getOpenAiFallbackModel, isAiAvailable } from '@/lib/ai/model';
+import { executeGeminiObject, GeminiRequestError } from '@/lib/ai/gemini';
 import { gatherEvidence } from '@/lib/news/search';
 import { resolveSourceFromUrl } from '@/lib/sources';
 import { prisma } from '@/lib/db';
@@ -94,31 +95,13 @@ function formatDate(dateStr: string): string {
   }
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
+function isQuotaLikeGeminiError(error: unknown): boolean {
+  if (error instanceof GeminiRequestError) {
+    return error.details.code === 'GEMINI_RATE_LIMITED';
+  }
 
-function isQuotaError(message: string): boolean {
+  const message = error instanceof Error ? error.message : String(error);
   return /quota|rate.?limit|resource.?exhausted|insufficient_quota/i.test(message);
-}
-
-/** Gemini 503 / high demand / temporary unavailable — worth a short retry. */
-function isTransientAiError(error: unknown): boolean {
-  const message = errorMessage(error);
-  const status =
-    typeof error === 'object' && error && 'statusCode' in error
-      ? Number((error as { statusCode?: number }).statusCode)
-      : undefined;
-  return (
-    status === 503 ||
-    status === 429 ||
-    /high demand|try again later|unavailable|overloaded|temporarily/i.test(message)
-  );
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function toVerificationSource(
@@ -338,45 +321,24 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
   try {
     console.info(`[verifyClaim] provider=${provider} evidence=${evidence.length}`);
     if (provider === 'gemini') {
-      for (const modelId of getGeminiModelIds()) {
-        const attempts = 2;
-        for (let attempt = 1; attempt <= attempts; attempt++) {
-          try {
-            const { object } = await generateObject({
-              model: getAiModel(modelId),
-              schema: verificationSchema,
-              maxRetries: 0,
-              prompt: buildVerificationPrompt({
-                claim,
-                mode,
-                evidenceContext,
-                evidenceCount: evidence.length,
-                provider: 'Google Gemini',
-              }),
-            });
-            analysis = object;
-            console.info(`[verifyClaim] gemini model ok: ${modelId}`);
-            break;
-          } catch (error) {
-            lastError = error;
-            const message = errorMessage(error);
-            if (isQuotaError(message)) {
-              usedQuotaFallback = true;
-            }
-            const retryable = isTransientAiError(error);
-            console.warn(
-              `[verifyClaim] gemini model failed (${modelId}, attempt ${attempt}/${attempts})${
-                retryable && attempt < attempts ? ', retrying…' : ', trying next…'
-              }`
-            );
-            if (retryable && attempt < attempts) {
-              await sleep(900 * attempt);
-              continue;
-            }
-            break;
-          }
+      try {
+        const object = await executeGeminiObject<z.infer<typeof verificationSchema>>({
+          operationName: 'verifyClaim',
+          schema: verificationSchema,
+          prompt: buildVerificationPrompt({
+            claim,
+            mode,
+            evidenceContext,
+            evidenceCount: evidence.length,
+            provider: 'Google Gemini',
+          }),
+        });
+        analysis = object;
+      } catch (error) {
+        lastError = error;
+        if (isQuotaLikeGeminiError(error)) {
+          usedQuotaFallback = true;
         }
-        if (analysis) break;
       }
 
       // Any Gemini failure (quota, 503 high demand, etc.) → try OpenAI when configured
@@ -421,12 +383,17 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
     }
   } catch (error) {
     lastError = error;
-    if (isQuotaError(errorMessage(error))) {
+    if (isQuotaLikeGeminiError(error)) {
       usedQuotaFallback = true;
     }
   }
 
   if (!analysis) {
+    if (lastError instanceof GeminiRequestError) {
+      console.warn(
+        `[verifyClaim] gemini structured error code=${lastError.details.code} retryable=${lastError.details.retryable}`
+      );
+    }
     console.error(
       `[verifyClaim] ${provider} unavailable; combining ${evidence.length} sources for conclusion:`,
       lastError

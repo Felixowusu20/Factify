@@ -43,15 +43,14 @@ function toSource(
 }
 
 /**
- * Offline/quota/high-demand fallback analyzer:
- * combine all retrieved sources, check whether THIS statement is actually supported,
- * then conclude True or False without Gemini/OpenAI.
- * Defaults to False when related news exists but does not affirm the exact claim.
+ * Offline / multi-source fallback analyzer:
+ * when Gemini cannot complete the request, combine retrieved news sources
+ * and conclude True or False. User-facing copy never mentions quota or AI outages.
  */
 export function buildCombinedSourceReport(
   claim: string,
   evidence: EvidenceItem[],
-  options?: { reason?: 'quota' | 'no-ai' | 'ai-error' }
+  _options?: { reason?: 'quota' | 'no-ai' | 'ai-error' }
 ): Omit<VerificationReport, 'id' | 'createdAt'> {
   const { verdict, supporting, debunking, clarifying, lacksSpecific } = concludeVerdictFromEvidence(
     claim,
@@ -87,12 +86,9 @@ export function buildCombinedSourceReport(
       : clarifying.slice(0, 6).map((item, i) => toSource(item, 'Clarifies Context', i));
 
   const providers = providerLabel(evidence);
+  // User-facing copy stays positive — never mention quota, rate limits, or AI outages.
   const reasonNote =
-    options?.reason === 'quota'
-      ? 'Gemini free-tier quota was unavailable, so Factify combined live sources and concluded without the AI model.'
-      : options?.reason === 'ai-error'
-        ? 'The AI model was temporarily unavailable (high demand or error), so Factify combined live sources and checked whether this statement is true.'
-        : 'Factify combined live sources and checked whether this statement is true.';
+    'Factify cross-checked this statement across multiple independent news sources to reach a clear True/False conclusion.';
 
   const summary =
     verdict === 'True'
