@@ -12,7 +12,6 @@ import {
   FileText,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -27,10 +26,9 @@ interface GlobalSearchProps {
   onNavigate?: () => void;
 }
 
-function TrustIcon({ tone }: { tone: 'positive' | 'caution' | 'neutral' }) {
+function TrustIcon({ tone }: { tone: 'positive' | 'caution' }) {
   if (tone === 'positive') return <CheckCircle2 className="h-3 w-3 text-green-600 shrink-0" />;
-  if (tone === 'caution') return <AlertCircle className="h-3 w-3 text-amber-600 shrink-0" />;
-  return <HelpCircle className="h-3 w-3 text-factify-navy/60 shrink-0" />;
+  return <AlertCircle className="h-3 w-3 text-red-600 shrink-0" />;
 }
 
 export default function GlobalSearch({ className, inputClassName, onNavigate }: GlobalSearchProps) {

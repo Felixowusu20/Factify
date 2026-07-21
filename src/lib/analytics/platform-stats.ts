@@ -12,7 +12,7 @@ export async function getPlatformStats(): Promise<PlatformStats> {
   const [verifications, conclusiveReports, reports] = await Promise.all([
     prisma.verificationReport.count(),
     prisma.verificationReport.count({
-      where: { verdict: { not: 'Unverified' } },
+      where: { verdict: { in: ['True', 'False', 'Likely True', 'Likely False', 'Partially True', 'Misleading'] } },
     }),
     prisma.verificationReport.findMany({
       select: { sources: true },

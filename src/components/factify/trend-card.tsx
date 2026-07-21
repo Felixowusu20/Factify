@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { TrendingFakeNews } from '@/types';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 
 interface TrendCardProps {
   trend: TrendingFakeNews;
@@ -12,6 +13,8 @@ interface TrendCardProps {
 }
 
 export default function TrendCard({ trend, index = 0 }: TrendCardProps) {
+  const verdict = toDisplayVerdict(trend.verdict);
+
   return (
     <motion.div
       initial={{ opacity: 0, x: -10 }}
@@ -29,8 +32,8 @@ export default function TrendCard({ trend, index = 0 }: TrendCardProps) {
         <p className="text-xs text-factify-gray-dark line-clamp-2 mb-2">{trend.claim}</p>
         <div className="flex flex-wrap items-center gap-3 text-xs text-factify-gray-dark">
           <span>{trend.detectedAt}</span>
-          <Badge variant={trend.verdict.includes('False') ? 'error' : 'warning'}>
-            {trend.verdict}
+          <Badge variant={verdict === 'False' ? 'error' : 'warning'}>
+            {verdict}
           </Badge>
           <Link
             href={`/report/${trend.reportId}`}

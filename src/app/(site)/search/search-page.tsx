@@ -64,7 +64,7 @@ export default function SearchPage() {
     });
   }, [articles, source, region]);
 
-  const { strong, review, pending } = countByTrustLevel(filteredArticles);
+  const { strong, review } = countByTrustLevel(filteredArticles);
 
   return (
     <div className="py-8 sm:py-12 lg:py-16 bg-factify-gray/20 min-h-screen">
@@ -154,13 +154,10 @@ export default function SearchPage() {
               {filteredArticles.length > 0 && (
                 <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                   {strong > 0 && (
-                    <span className="text-green-700 font-medium">{strong} strong sources</span>
+                    <span className="text-green-700 font-medium">{strong} true</span>
                   )}
                   {review > 0 && (
-                    <span className="text-amber-700 font-medium">{review} need review</span>
-                  )}
-                  {pending > 0 && (
-                    <span className="text-factify-navy/70 font-medium">{pending} inconclusive</span>
+                    <span className="text-red-700 font-medium">{review} false</span>
                   )}
                 </span>
               )}

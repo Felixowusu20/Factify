@@ -1,5 +1,6 @@
 import type { DashboardSummary, TrendingFakeNews, VerificationReport } from '@/types';
 import { prisma } from '@/lib/db';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 
 const CATEGORY_COLORS = ['#C9A227', '#1B2A4A', '#4A90D9', '#E74C3C', '#27AE60', '#8E44AD'];
 
@@ -14,9 +15,14 @@ export async function getDashboardSummary(): Promise<DashboardSummary & { recent
   });
 
   const totalSearches = reports.length;
-  const verifiedStories = reports.filter((r) => r.verdict !== 'Unverified').length;
+  const verifiedStories = reports.filter(
+    (r) => r.verdict === 'True' || r.verdict === 'Likely True' || r.verdict === 'Partially True'
+  ).length;
   const fakeNewsDetected = reports.filter(
-    (r) => r.verdict === 'Likely False' || r.verdict === 'Misleading'
+    (r) =>
+      r.verdict === 'False' ||
+      r.verdict === 'Likely False' ||
+      r.verdict === 'Misleading'
   ).length;
 
   const now = new Date();
@@ -51,7 +57,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary & { recent
     id: r.id,
     claim: r.claim,
     summary: r.summary,
-    verdict: r.verdict as VerificationReport['verdict'],
+    verdict: toDisplayVerdict(r.verdict),
     confidence: r.confidence,
     riskLevel: r.riskLevel as VerificationReport['riskLevel'],
     sourceCredibility: r.sourceCredibility,
@@ -84,7 +90,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary & { recent
 
 export async function getTrendingMisinformation(): Promise<TrendingFakeNews[]> {
   const reports = await prisma.verificationReport.findMany({
-    where: { verdict: { in: ['Likely False', 'Misleading'] } },
+    where: { verdict: { in: ['False', 'Likely False', 'Misleading'] } },
     orderBy: { createdAt: 'desc' },
     take: 6,
   });
@@ -94,7 +100,7 @@ export async function getTrendingMisinformation(): Promise<TrendingFakeNews[]> {
     title: report.claim.slice(0, 80) + (report.claim.length > 80 ? '...' : ''),
     claim: report.claim,
     detectedAt: formatReportDate(report.createdAt),
-    verdict: report.verdict as TrendingFakeNews['verdict'],
+    verdict: toDisplayVerdict(report.verdict),
     reportId: report.id,
   }));
 }

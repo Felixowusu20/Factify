@@ -15,6 +15,7 @@ import {
 import DashboardCard from '@/components/factify/dashboard-card';
 import TrendCard from '@/components/factify/trend-card';
 import ConfidenceMeter from '@/components/factify/confidence-meter';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 import type { DashboardSummary, TrendingFakeNews, VerificationReport } from '@/types';
 
 export default function DashboardPage() {
@@ -176,11 +177,11 @@ export default function DashboardPage() {
                     <p className="text-xs text-factify-gray-dark mt-1">{report.createdAt}</p>
                   </div>
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${
-                    report.verdict.includes('False') ? 'bg-red-50 text-red-700'
-                      : report.verdict.includes('True') ? 'bg-green-50 text-green-700'
-                        : 'bg-amber-50 text-amber-700'
+                    toDisplayVerdict(report.verdict) === 'False'
+                      ? 'bg-red-50 text-red-700'
+                      : 'bg-green-50 text-green-700'
                   }`}>
-                    {report.verdict}
+                    {toDisplayVerdict(report.verdict)}
                   </span>
                 </div>
               ))}

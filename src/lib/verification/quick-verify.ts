@@ -1,7 +1,11 @@
 import type { EvidenceItem, RiskLevel, Verdict } from '@/types';
 import { resolveSourceFromUrl } from '@/lib/sources';
+import {
+  evidenceExplicitlySupportsClaim,
+  looksLikeDebunk,
+} from '@/lib/verification/claim-specificity';
 
-export type NewsClassification = 'Real News' | 'Fake News' | 'Unverified';
+export type NewsClassification = 'Real News' | 'Fake News';
 
 export interface ArticleVerification {
   classification: NewsClassification;
@@ -12,12 +16,36 @@ export interface ArticleVerification {
   verdict: Verdict;
 }
 
+const STOP = new Set([
+  'that',
+  'this',
+  'with',
+  'from',
+  'have',
+  'will',
+  'been',
+  'were',
+  'they',
+  'their',
+  'about',
+  'after',
+  'before',
+  'into',
+  'over',
+  'under',
+  'confirm',
+  'confirms',
+  'confirmed',
+  'says',
+  'said',
+]);
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length > 3);
+    .filter((w) => w.length > 3 && !STOP.has(w));
 }
 
 function titleSimilarity(a: string, b: string): number {
@@ -29,8 +57,7 @@ function titleSimilarity(a: string, b: string): number {
 }
 
 function isSameStory(urlA: string, urlB: string): boolean {
-  if (urlA.split('?')[0] === urlB.split('?')[0]) return true;
-  return false;
+  return urlA.split('?')[0] === urlB.split('?')[0];
 }
 
 export function quickVerifyArticle(
@@ -38,15 +65,17 @@ export function quickVerifyArticle(
   evidencePool: EvidenceItem[]
 ): ArticleVerification {
   const articleSource = resolveSourceFromUrl(article.url);
+  const claim = article.title;
 
   const related = evidencePool.filter((item) => {
-    if (isSameStory(item.url, article.url)) return true;
-    return titleSimilarity(article.title, item.title) >= 0.35;
+    if (article.url && isSameStory(item.url, article.url)) return true;
+    return titleSimilarity(claim, item.title) >= 0.28;
   });
 
-  const recognizedSources = related.filter(
-    (item) => resolveSourceFromUrl(item.url).recognized
-  );
+  const supporting = related.filter((item) => evidenceExplicitlySupportsClaim(claim, item));
+  const debunking = related.filter((item) => looksLikeDebunk(`${item.title} ${item.excerpt}`));
+
+  const recognizedSources = related.filter((item) => resolveSourceFromUrl(item.url).recognized);
   const distinctDomains = new Set(related.map((item) => item.domain)).size;
   const sourceCoverage =
     related.length > 0
@@ -56,34 +85,28 @@ export function quickVerifyArticle(
         : 0;
   const evidenceStrength = Math.min(
     100,
-    related.length * 12 + Math.max(0, distinctDomains - 1) * 12
+    supporting.length * 22 + Math.max(0, distinctDomains - 1) * 8
   );
-  const confidence = Math.min(
-    100,
-    Math.round(sourceCoverage * 0.4 + evidenceStrength * 0.6)
-  );
+  const confidence = Math.min(100, Math.round(sourceCoverage * 0.3 + evidenceStrength * 0.7));
 
-  let classification: NewsClassification = 'Unverified';
-  let verdict: Verdict = 'Unverified';
-  let riskLevel: RiskLevel = 'Medium';
-
-  const hasIndependentCorroboration =
-    distinctDomains >= 2 && recognizedSources.length >= 1;
-  const hasStrongCorroboration =
-    distinctDomains >= 3 && recognizedSources.length >= 2 && evidenceStrength >= 70;
-
-  if (hasIndependentCorroboration) {
-    classification = 'Real News';
-    verdict = hasStrongCorroboration ? 'Likely True' : 'Partially True';
-    riskLevel = 'Low';
+  // Require claim-specific support (exact fee/date/details), not related brand news.
+  if (supporting.length >= 2 || (supporting.length >= 1 && recognizedSources.length >= 1)) {
+    return {
+      classification: 'Real News',
+      sourceCoverage: Math.max(sourceCoverage, 60),
+      confidence: Math.max(confidence, 62),
+      evidenceStrength: Math.max(evidenceStrength, 50),
+      riskLevel: 'Low',
+      verdict: 'True',
+    };
   }
 
   return {
-    classification,
+    classification: 'Fake News',
     sourceCoverage,
-    confidence,
-    evidenceStrength: Math.max(0, evidenceStrength),
-    riskLevel,
-    verdict,
+    confidence: Math.max(60, Math.min(Math.max(confidence, 55), 90)),
+    evidenceStrength: Math.max(40, evidenceStrength),
+    riskLevel: debunking.length > 0 || related.length > 0 ? 'High' : 'Medium',
+    verdict: 'False',
   };
 }

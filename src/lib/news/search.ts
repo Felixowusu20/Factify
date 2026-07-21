@@ -68,11 +68,14 @@ export async function searchNewsApi(query: string): Promise<EvidenceItem[]> {
   if (!apiKey) return [];
 
   try {
+    const from = new Date();
+    from.setDate(from.getDate() - 90);
     const params = new URLSearchParams({
       q: query,
       language: 'en',
-      sortBy: 'relevancy',
+      sortBy: 'publishedAt',
       pageSize: '10',
+      from: from.toISOString().slice(0, 10),
       apiKey,
     });
     const res = await fetch(`https://newsapi.org/v2/everything?${params}`, {
@@ -215,6 +218,9 @@ export async function gatherEvidence(query: string): Promise<EvidenceItem[]> {
 
   return dedupeEvidence(combined)
     .sort((a, b) => {
+      const aTime = new Date(a.publishedAt).getTime() || 0;
+      const bTime = new Date(b.publishedAt).getTime() || 0;
+      if (bTime !== aTime) return bTime - aTime;
       const aHasImage = isValidImageUrl(a.imageUrl) ? 1 : 0;
       const bHasImage = isValidImageUrl(b.imageUrl) ? 1 : 0;
       return bHasImage - aHasImage;
