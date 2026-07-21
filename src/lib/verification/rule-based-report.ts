@@ -49,8 +49,7 @@ function toSource(
  */
 export function buildCombinedSourceReport(
   claim: string,
-  evidence: EvidenceItem[],
-  _options?: { reason?: 'quota' | 'no-ai' | 'ai-error' }
+  evidence: EvidenceItem[]
 ): Omit<VerificationReport, 'id' | 'createdAt'> {
   const { verdict, supporting, debunking, clarifying, lacksSpecific } = concludeVerdictFromEvidence(
     claim,
@@ -157,5 +156,5 @@ export function buildRuleBasedReport(
   claim: string,
   evidence: EvidenceItem[]
 ): Omit<VerificationReport, 'id' | 'createdAt'> {
-  return buildCombinedSourceReport(claim, evidence, { reason: 'no-ai' });
+  return buildCombinedSourceReport(claim, evidence);
 }

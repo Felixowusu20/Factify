@@ -95,15 +95,6 @@ function formatDate(dateStr: string): string {
   }
 }
 
-function isQuotaLikeGeminiError(error: unknown): boolean {
-  if (error instanceof GeminiRequestError) {
-    return error.details.code === 'GEMINI_RATE_LIMITED';
-  }
-
-  const message = error instanceof Error ? error.message : String(error);
-  return /quota|rate.?limit|resource.?exhausted|insufficient_quota/i.test(message);
-}
-
 function toVerificationSource(
   item: {
     url: string;
@@ -304,7 +295,7 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
 
   if (!isAiAvailable()) {
     console.warn('[verifyClaim] No AI key configured; combining live sources for conclusion');
-    return persistReport(buildCombinedSourceReport(claim, evidence, { reason: 'no-ai' }), mode);
+    return persistReport(buildCombinedSourceReport(claim, evidence), mode);
   }
 
   const evidenceContext = evidence
@@ -316,7 +307,6 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
 
   let analysis: z.infer<typeof verificationSchema> | null = null;
   let lastError: unknown;
-  let usedQuotaFallback = false;
 
   try {
     console.info(`[verifyClaim] provider=${provider} evidence=${evidence.length}`);
@@ -336,9 +326,6 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
         analysis = object;
       } catch (error) {
         lastError = error;
-        if (isQuotaLikeGeminiError(error)) {
-          usedQuotaFallback = true;
-        }
       }
 
       // Any Gemini failure (quota, 503 high demand, etc.) → try OpenAI when configured
@@ -383,9 +370,6 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
     }
   } catch (error) {
     lastError = error;
-    if (isQuotaLikeGeminiError(error)) {
-      usedQuotaFallback = true;
-    }
   }
 
   if (!analysis) {
@@ -398,12 +382,7 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
       `[verifyClaim] ${provider} unavailable; combining ${evidence.length} sources for conclusion:`,
       lastError
     );
-    return persistReport(
-      buildCombinedSourceReport(claim, evidence, {
-        reason: usedQuotaFallback ? 'quota' : 'ai-error',
-      }),
-      mode
-    );
+    return persistReport(buildCombinedSourceReport(claim, evidence), mode);
   }
 
   let verdict = finalizeVerdict(analysis, claim, evidence);
