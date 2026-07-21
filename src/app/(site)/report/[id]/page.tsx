@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation';
 import {
   AlertTriangle,
   CheckCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import ReportSection from '@/components/factify/report-section';
@@ -10,21 +9,21 @@ import SourceCard from '@/components/factify/source-card';
 import ConfidenceMeter from '@/components/factify/confidence-meter';
 import ReportActions from '@/components/factify/report-actions';
 import { getReportById } from '@/lib/verification/service';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
+import { getClarifyingNews, getSupportingSources } from '@/lib/verification/report-sections';
 
 interface ReportPageProps {
   params: Promise<{ id: string }>;
 }
 
 function getVerdictIcon(verdict: string) {
-  if (verdict.includes('False')) return AlertTriangle;
-  if (verdict.includes('True')) return CheckCircle;
-  return HelpCircle;
+  return toDisplayVerdict(verdict) === 'False' ? AlertTriangle : CheckCircle;
 }
 
 function getVerdictColor(verdict: string) {
-  if (verdict.includes('False')) return 'text-red-600 bg-red-50 border-red-200';
-  if (verdict.includes('True')) return 'text-green-700 bg-green-50 border-green-200';
-  return 'text-amber-700 bg-amber-50 border-amber-200';
+  return toDisplayVerdict(verdict) === 'False'
+    ? 'text-red-600 bg-red-50 border-red-200'
+    : 'text-green-700 bg-green-50 border-green-200';
 }
 
 export default async function ReportPage({ params }: ReportPageProps) {
@@ -35,9 +34,10 @@ export default async function ReportPage({ params }: ReportPageProps) {
     notFound();
   }
 
-  const VerdictIcon = getVerdictIcon(report.verdict);
-  const supportingSources = report.sources.filter((s) => s.stance.includes('Supports'));
-  const contradictingSources = report.sources.filter((s) => s.stance.includes('Contradicts'));
+  const verdict = toDisplayVerdict(report.verdict);
+  const VerdictIcon = getVerdictIcon(verdict);
+  const supportingSources = getSupportingSources(report.sources);
+  const clarifyingNews = getClarifyingNews(report.sources);
 
   return (
     <div className="py-12 lg:py-16 bg-factify-gray/20 min-h-screen print:bg-white">
@@ -59,15 +59,15 @@ export default async function ReportPage({ params }: ReportPageProps) {
             <p className="text-base font-medium">{report.claim}</p>
           </ReportSection>
 
-          <ReportSection title="Summary">
-            <p>{report.summary}</p>
+          <ReportSection title="AI Overview">
+            <p className="font-medium">{report.summary}</p>
           </ReportSection>
 
           <div className="grid sm:grid-cols-2 gap-6">
             <ReportSection title="Verdict">
-              <div className={`flex items-center gap-3 p-4 rounded-xl border ${getVerdictColor(report.verdict)}`}>
+              <div className={`flex items-center gap-3 p-4 rounded-xl border ${getVerdictColor(verdict)}`}>
                 <VerdictIcon className="h-8 w-8" />
-                <span className="text-xl font-bold">{report.verdict}</span>
+                <span className="text-xl font-bold">{verdict}</span>
               </div>
             </ReportSection>
 
@@ -95,30 +95,8 @@ export default async function ReportPage({ params }: ReportPageProps) {
             </div>
           </ReportSection>
 
-          <ReportSection title="Evidence Analysis">
-            <p>
-              Factify analyzed {report.sources.length} sources during this verification. Evidence
-              strength of {report.evidenceStrength}% indicates{' '}
-              {report.evidenceStrength >= 80
-                ? 'strong corroboration from multiple trusted outlets.'
-                : report.evidenceStrength >= 60
-                  ? 'moderate evidence with some conflicting reports.'
-                  : 'limited or conflicting evidence from available sources.'}
-            </p>
-          </ReportSection>
-
-          <ReportSection title="Source Analysis">
-            <p>
-              Recognized publishers account for {report.sourceCredibility}% of the relevant references.
-              {supportingSources.length > 0 &&
-                ` ${supportingSources.length} source(s) support the claim.`}
-              {contradictingSources.length > 0 &&
-                ` ${contradictingSources.length} source(s) contradict the claim.`}
-            </p>
-          </ReportSection>
-
-          <ReportSection title="AI Reasoning">
-            <p>{report.aiExplanation}</p>
+          <ReportSection title={`Why this is ${verdict}`}>
+            <p className="whitespace-pre-line">{report.aiExplanation}</p>
           </ReportSection>
 
           <ReportSection title="Recommendations">
@@ -132,33 +110,40 @@ export default async function ReportPage({ params }: ReportPageProps) {
             </ul>
           </ReportSection>
 
-          {supportingSources.length > 0 && (
+          {verdict === 'True' ? (
             <ReportSection title="Supporting Sources" highlight>
+              <p className="text-sm text-factify-gray-dark mb-4">
+                Sources that back this claim.
+              </p>
               <div className="space-y-4 mt-2">
-                {supportingSources.map((source, index) => (
-                  <SourceCard key={source.id} source={source} index={index} />
-                ))}
+                {supportingSources.length > 0 ? (
+                  supportingSources.map((source, index) => (
+                    <SourceCard key={source.id} source={source} index={index} />
+                  ))
+                ) : (
+                  <p className="text-sm text-factify-gray-dark">No supporting sources attached.</p>
+                )}
+              </div>
+            </ReportSection>
+          ) : (
+            <ReportSection title="Similar / Clarifying News" highlight>
+              <p className="text-sm text-factify-gray-dark mb-4">
+                This claim is false, so Factify does not list sources that promote it. These related
+                real news items explain the actual context.
+              </p>
+              <div className="space-y-4 mt-2">
+                {clarifyingNews.length > 0 ? (
+                  clarifyingNews.map((source, index) => (
+                    <SourceCard key={source.id} source={source} index={index} />
+                  ))
+                ) : (
+                  <p className="text-sm text-factify-gray-dark">
+                    No clarifying articles were available in this scan.
+                  </p>
+                )}
               </div>
             </ReportSection>
           )}
-
-          {contradictingSources.length > 0 && (
-            <ReportSection title="Contradicting Sources" highlight>
-              <div className="space-y-4 mt-2">
-                {contradictingSources.map((source, index) => (
-                  <SourceCard key={source.id} source={source} index={index} />
-                ))}
-              </div>
-            </ReportSection>
-          )}
-
-          <ReportSection title="Sources Used for Verification" highlight>
-            <div className="space-y-4 mt-2">
-              {report.sources.map((source, index) => (
-                <SourceCard key={source.id} source={source} index={index} />
-              ))}
-            </div>
-          </ReportSection>
         </div>
       </div>
     </div>

@@ -14,6 +14,7 @@ interface SourceCardProps {
 
 function getStanceVariant(stance: string) {
   if (stance.includes('Supports')) return 'success';
+  if (stance.includes('Clarifies')) return 'navy';
   if (stance.includes('Contradicts Trusted')) return 'error';
   if (stance.includes('Contradicts')) return 'warning';
   return 'neutral';

@@ -1,6 +1,19 @@
-export type Verdict = 'Likely True' | 'Likely False' | 'Unverified' | 'Partially True' | 'Misleading';
+export type Verdict =
+  | 'True'
+  | 'False'
+  // Legacy labels kept for older DB rows; always converted to True/False before display.
+  | 'Likely True'
+  | 'Likely False'
+  | 'Unverified'
+  | 'Partially True'
+  | 'Misleading';
 export type RiskLevel = 'Low' | 'Medium' | 'High' | 'Critical';
-export type SourceStance = 'Supports Claim' | 'Contradicts Claim' | 'Neutral' | 'Contradicts Trusted Sources';
+export type SourceStance =
+  | 'Supports Claim'
+  | 'Contradicts Claim'
+  | 'Neutral'
+  | 'Contradicts Trusted Sources'
+  | 'Clarifies Context';
 export type SourceCategory = 'Mainstream' | 'Regional' | 'Independent' | 'Unknown' | 'Government' | 'Academic';
 
 export interface NewsSource {
@@ -35,7 +48,7 @@ export interface NewsArticle {
 
 export interface NewsSearchResult extends NewsArticle {
   verification: {
-    classification: 'Real News' | 'Fake News' | 'Unverified';
+    classification: 'Real News' | 'Fake News';
     sourceCoverage: number;
     confidence: number;
     evidenceStrength: number;

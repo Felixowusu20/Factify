@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ShieldCheck, Calendar, ExternalLink, CheckCircle2, AlertCircle, HelpCircle } from 'lucide-react';
+import { ShieldCheck, Calendar, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import ConfidenceMeter from '@/components/factify/confidence-meter';
@@ -17,19 +17,11 @@ interface NewsCardProps {
 }
 
 function TrustBadge({ display }: { display: ReturnType<typeof getVerificationDisplay> }) {
-  const Icon =
-    display.tone === 'positive'
-      ? CheckCircle2
-      : display.tone === 'caution'
-        ? AlertCircle
-        : HelpCircle;
-
+  const Icon = display.tone === 'positive' ? CheckCircle2 : AlertCircle;
   const className =
     display.tone === 'positive'
       ? 'bg-green-600 text-white border-0'
-      : display.tone === 'caution'
-        ? 'bg-amber-600 text-white border-0'
-        : 'bg-factify-navy/80 text-white border-0';
+      : 'bg-red-600 text-white border-0';
 
   return (
     <Badge className={cn('gap-1 text-[10px] sm:text-xs', className)}>
@@ -95,8 +87,7 @@ export default function NewsCard({ article, index = 0 }: NewsCardProps) {
           className={cn(
             'rounded-lg border p-3 mb-4 space-y-2.5',
             display.tone === 'positive' && 'border-green-200 bg-green-50/50',
-            display.tone === 'caution' && 'border-amber-200 bg-amber-50/50',
-            display.tone === 'neutral' && 'border-factify-gray bg-factify-gray/20'
+            display.tone === 'caution' && 'border-red-200 bg-red-50/50'
           )}
         >
           <p className="text-xs font-semibold text-factify-navy">Source check</p>

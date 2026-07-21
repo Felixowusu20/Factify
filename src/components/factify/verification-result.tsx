@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle, HelpCircle, FileText, ExternalLink } from 'lucide-react';
+import { AlertTriangle, CheckCircle, FileText, Newspaper } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { VerificationReport } from '@/types';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
+import { getClarifyingNews, getSupportingSources } from '@/lib/verification/report-sections';
 import ConfidenceMeter from './confidence-meter';
 import SourceCard from './source-card';
 
@@ -14,16 +16,13 @@ interface VerificationResultProps {
 }
 
 function getVerdictIcon(verdict: string) {
-  if (verdict.includes('False')) return AlertTriangle;
-  if (verdict.includes('True')) return CheckCircle;
-  return HelpCircle;
+  return toDisplayVerdict(verdict) === 'False' ? AlertTriangle : CheckCircle;
 }
 
 function getVerdictColor(verdict: string) {
-  if (verdict.includes('False')) return 'text-red-600 bg-red-50 border-red-200';
-  if (verdict.includes('True')) return 'text-green-700 bg-green-50 border-green-200';
-  if (verdict === 'Misleading') return 'text-amber-700 bg-amber-50 border-amber-200';
-  return 'text-factify-navy bg-factify-gray/30 border-factify-gray';
+  return toDisplayVerdict(verdict) === 'False'
+    ? 'text-red-600 bg-red-50 border-red-200'
+    : 'text-green-700 bg-green-50 border-green-200';
 }
 
 function getRiskVariant(risk: string) {
@@ -34,7 +33,10 @@ function getRiskVariant(risk: string) {
 }
 
 export default function VerificationResult({ report }: VerificationResultProps) {
-  const VerdictIcon = getVerdictIcon(report.verdict);
+  const verdict = toDisplayVerdict(report.verdict);
+  const VerdictIcon = getVerdictIcon(verdict);
+  const supportingSources = getSupportingSources(report.sources);
+  const clarifyingNews = getClarifyingNews(report.sources);
 
   return (
     <motion.div
@@ -42,16 +44,22 @@ export default function VerificationResult({ report }: VerificationResultProps) 
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
     >
-      {/* Verdict Summary */}
       <div className="rounded-xl border border-factify-gray bg-white p-6 shadow-factify-sm">
         <h2 className="text-lg font-semibold text-factify-navy mb-6">Analysis Results</h2>
 
-        <div className={`flex items-center gap-4 p-4 rounded-xl border mb-6 ${getVerdictColor(report.verdict)}`}>
+        <div className={`flex items-center gap-4 p-4 rounded-xl border mb-6 ${getVerdictColor(verdict)}`}>
           <VerdictIcon className="h-8 w-8 shrink-0" />
           <div>
             <p className="text-xs font-medium opacity-70">Verdict</p>
-            <p className="text-xl font-bold">{report.verdict}</p>
+            <p className="text-xl font-bold">{verdict}</p>
           </div>
+        </div>
+
+        <div className="mb-6 rounded-xl border border-factify-gray bg-factify-gray/20 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-factify-gray-dark mb-2">
+            AI Overview
+          </p>
+          <p className="text-sm font-medium text-factify-navy leading-relaxed">{report.summary}</p>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4 mb-6">
@@ -66,47 +74,63 @@ export default function VerificationResult({ report }: VerificationResultProps) 
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href={`/report/${report.id}`}>
-              <FileText className="h-4 w-4" />
-              Read Full Report
-            </Link>
-          </Button>
-          <Button variant="secondary" asChild>
-            <Link href={`/report/${report.id}`}>
-              <ExternalLink className="h-4 w-4" />
-              Open Article
-            </Link>
-          </Button>
-        </div>
+        <Button asChild>
+          <Link href={`/report/${report.id}`}>
+            <FileText className="h-4 w-4" />
+            Read Full Report
+          </Link>
+        </Button>
       </div>
 
-      {/* AI Explanation */}
       <div className="rounded-xl border border-factify-gray bg-white p-6 shadow-factify-sm">
-        <h3 className="text-lg font-semibold text-factify-navy mb-4">
-          Why Factify Reached This Verdict
-        </h3>
-        <p className="text-sm text-factify-navy/80 leading-relaxed">{report.aiExplanation}</p>
+        <h3 className="text-lg font-semibold text-factify-navy mb-4">Why this is {verdict}</h3>
+        <div className="space-y-3 text-sm text-factify-navy/80 leading-relaxed whitespace-pre-line">
+          {report.aiExplanation}
+        </div>
       </div>
 
-      {/* Sources Used for Verification - CRITICAL SECTION */}
-      <div className="rounded-xl border-2 border-factify-gold/30 bg-factify-gold/5 p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <div className="h-2 w-2 rounded-full bg-factify-gold pulse-gold" />
-          <h3 className="text-lg font-semibold text-factify-navy">
-            Sources Used for Verification
-          </h3>
+      {verdict === 'True' ? (
+        <div className="rounded-xl border-2 border-factify-gold/30 bg-factify-gold/5 p-6">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="h-2 w-2 rounded-full bg-factify-gold pulse-gold" />
+            <h3 className="text-lg font-semibold text-factify-navy">Supporting Sources</h3>
+          </div>
+          <p className="text-sm text-factify-gray-dark mb-6">
+            Sources that back this claim.
+          </p>
+          <div className="space-y-4">
+            {supportingSources.length > 0 ? (
+              supportingSources.map((source, index) => (
+                <SourceCard key={source.id} source={source} index={index} />
+              ))
+            ) : (
+              <p className="text-sm text-factify-gray-dark">No supporting source links were attached.</p>
+            )}
+          </div>
         </div>
-        <p className="text-sm text-factify-gray-dark mb-6">
-          All sources analyzed during this verification, with links and stance indicators.
-        </p>
-        <div className="space-y-4">
-          {report.sources.map((source, index) => (
-            <SourceCard key={source.id} source={source} index={index} />
-          ))}
+      ) : (
+        <div className="rounded-xl border-2 border-red-200 bg-red-50/40 p-6">
+          <div className="flex items-center gap-2 mb-2">
+            <Newspaper className="h-5 w-5 text-red-600" />
+            <h3 className="text-lg font-semibold text-factify-navy">Similar / Clarifying News</h3>
+          </div>
+          <p className="text-sm text-factify-gray-dark mb-6">
+            This claim is false, so Factify does not list sources that promote it. Instead, here is
+            related real news that explains the actual context.
+          </p>
+          <div className="space-y-4">
+            {clarifyingNews.length > 0 ? (
+              clarifyingNews.map((source, index) => (
+                <SourceCard key={source.id} source={source} index={index} />
+              ))
+            ) : (
+              <p className="text-sm text-factify-gray-dark">
+                No clarifying articles were available in this scan.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </motion.div>
   );
 }

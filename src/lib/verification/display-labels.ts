@@ -1,8 +1,9 @@
 import type { NewsSearchResult } from '@/types';
+import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 
 type Verification = NewsSearchResult['verification'];
 
-export type VerificationTone = 'positive' | 'caution' | 'neutral';
+export type VerificationTone = 'positive' | 'caution';
 
 export interface VerificationDisplay {
   badge: string;
@@ -13,33 +14,24 @@ export interface VerificationDisplay {
 }
 
 export function getVerificationDisplay(verification: Verification): VerificationDisplay {
-  const { classification, sourceCoverage, confidence, evidenceStrength, verdict } = verification;
+  const { sourceCoverage, confidence, evidenceStrength, verdict } = verification;
+  const finalVerdict = toDisplayVerdict(verdict);
 
-  if (classification === 'Real News') {
+  if (finalVerdict === 'True' || verification.classification === 'Real News') {
     return {
-      badge: 'Strong sources',
+      badge: 'True',
       tone: 'positive',
       headline: `${sourceCoverage}% recognized-source coverage`,
-      detail: `Corroborated across independent sources in this scan. Confidence ${confidence}%. Run a full report to confirm every detail.`,
-      shortMetric: `${sourceCoverage}% coverage`,
-    };
-  }
-
-  if (classification === 'Fake News') {
-    return {
-      badge: 'Review recommended',
-      tone: 'caution',
-      headline: `${sourceCoverage}% recognized-source coverage`,
-      detail: `Limited corroboration in this scan (${evidenceStrength}% evidence). Verdict so far: ${verdict}. Open the full report before you share.`,
+      detail: `This looks like true news based on the sources checked. Confidence ${confidence}%. Run a full report to confirm every detail.`,
       shortMetric: `${sourceCoverage}% coverage`,
     };
   }
 
   return {
-    badge: 'Needs more checks',
-    tone: 'neutral',
+    badge: 'False',
+    tone: 'caution',
     headline: `${sourceCoverage}% recognized-source coverage`,
-    detail: `Our first pass is inconclusive (confidence ${confidence}%). Use the full report to see all sources and the latest verdict.`,
+    detail: `This looks like false or unreliable news in this scan (${evidenceStrength}% evidence). Open the full report before you share.`,
     shortMetric: `${sourceCoverage}% coverage`,
   };
 }
@@ -47,14 +39,12 @@ export function getVerificationDisplay(verification: Verification): Verification
 export function countByTrustLevel(articles: NewsSearchResult[]) {
   let strong = 0;
   let review = 0;
-  let pending = 0;
 
   for (const article of articles) {
     const tone = getVerificationDisplay(article.verification).tone;
     if (tone === 'positive') strong++;
-    else if (tone === 'caution') review++;
-    else pending++;
+    else review++;
   }
 
-  return { strong, review, pending };
+  return { strong, review, pending: 0 };
 }
