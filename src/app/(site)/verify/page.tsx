@@ -41,10 +41,11 @@ function VerifyPageContent() {
   );
 
   useEffect(() => {
-    if (initialQuery && !currentReport) {
-      handleVerify({ mode: 'headline', content: initialQuery });
-    }
-  }, [initialQuery, currentReport, handleVerify]);
+    if (!initialQuery.trim()) return;
+    // Always analyze the exact search/claim text from the URL (e.g. from Search News).
+    handleVerify({ mode: 'headline', content: initialQuery });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run when the URL claim changes
+  }, [initialQuery]);
 
   return (
     <div className="py-8 sm:py-12 lg:py-16 bg-factify-gray/20 min-h-screen">

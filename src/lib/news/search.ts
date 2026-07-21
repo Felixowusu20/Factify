@@ -1,6 +1,5 @@
 import type { EvidenceItem, NewsSearchResult } from '@/types';
 import { isValidImageUrl, resolveHeadlineImage } from '@/lib/news/article-image';
-import { quickVerifyArticle } from '@/lib/verification/quick-verify';
 
 interface NewsApiArticle {
   title?: string;
@@ -237,14 +236,12 @@ export async function searchNewsArticles(query: string, category?: string): Prom
       !category || category === 'All' || item.title.toLowerCase().includes(category.toLowerCase())
   ).slice(0, 12);
 
+  // Search is a news hub only — no quick verification metrics on cards.
+  // Users verify the exact search claim after clicking a card.
   const articles = await Promise.all(
     filtered.map(async (item, index) => {
       const { sourceId } = resolveSourceFromUrl(item.url);
-      const verification = quickVerifyArticle({ title: item.title, url: item.url }, evidence);
-      const thumbnail = await resolveHeadlineImage(
-        item,
-        evidence
-      );
+      const thumbnail = await resolveHeadlineImage(item, evidence);
 
       return {
         id: `article-${index}-${Buffer.from(item.url).toString('base64url').slice(0, 8)}`,
@@ -260,14 +257,6 @@ export async function searchNewsArticles(query: string, category?: string): Prom
         }),
         category: category && category !== 'All' ? category : 'News',
         region: 'Global',
-        verification: {
-          classification: verification.classification,
-          sourceCoverage: verification.sourceCoverage,
-          confidence: verification.confidence,
-          evidenceStrength: verification.evidenceStrength,
-          riskLevel: verification.riskLevel,
-          verdict: verification.verdict,
-        },
       };
     })
   );

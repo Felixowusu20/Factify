@@ -1,7 +1,7 @@
 import type { NewsSearchResult } from '@/types';
 import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 
-type Verification = NewsSearchResult['verification'];
+type Verification = NonNullable<NewsSearchResult['verification']>;
 
 export type VerificationTone = 'positive' | 'caution';
 
@@ -41,6 +41,7 @@ export function countByTrustLevel(articles: NewsSearchResult[]) {
   let review = 0;
 
   for (const article of articles) {
+    if (!article.verification) continue;
     const tone = getVerificationDisplay(article.verification).tone;
     if (tone === 'positive') strong++;
     else review++;

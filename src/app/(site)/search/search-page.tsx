@@ -7,7 +7,6 @@ import { Search as SearchIcon, Filter, Loader2 } from 'lucide-react';
 import NewsCard from '@/components/factify/news-card';
 import { Input } from '@/components/ui/input';
 import { newsSources } from '@/lib/sources';
-import { countByTrustLevel } from '@/lib/verification/display-labels';
 import type { NewsSearchResult } from '@/types';
 
 const articleCategories = ['All', 'Politics', 'Business', 'Technology', 'Science', 'Environment', 'Health', 'News'];
@@ -64,7 +63,7 @@ export default function SearchPage() {
     });
   }, [articles, source, region]);
 
-  const { strong, review } = countByTrustLevel(filteredArticles);
+  const activeSearchQuery = debouncedQuery.trim() || query.trim();
 
   return (
     <div className="py-8 sm:py-12 lg:py-16 bg-factify-gray/20 min-h-screen">
@@ -76,8 +75,8 @@ export default function SearchPage() {
         >
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-factify-navy mb-3">Search News</h1>
           <p className="text-sm sm:text-base text-factify-gray-dark">
-            Search live news with images and an instant source check. Each result shows a credibility
-            score and whether more review is recommended.
+            Browse live stories that mention your topic. Click any card to verify your exact search
+            claim with Factify.
           </p>
         </motion.div>
 
@@ -87,7 +86,7 @@ export default function SearchPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search news articles..."
+              placeholder="Search people, topics, or headlines..."
               className="pl-10 sm:pl-12 h-12 sm:h-14 text-base"
               aria-label="Search news articles"
             />
@@ -145,35 +144,30 @@ export default function SearchPage() {
           {isLoading && (
             <span className="inline-flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Searching...
+              Searching live sources...
             </span>
           )}
-          {!isLoading && debouncedQuery.trim() ? (
-            <>
-              <span>Showing {filteredArticles.length} articles with source checks</span>
-              {filteredArticles.length > 0 && (
-                <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                  {strong > 0 && (
-                    <span className="text-green-700 font-medium">{strong} true</span>
-                  )}
-                  {review > 0 && (
-                    <span className="text-red-700 font-medium">{review} false</span>
-                  )}
-                </span>
-              )}
-            </>
+          {!isLoading && activeSearchQuery ? (
+            <span>
+              Showing {filteredArticles.length} related stories for &quot;{activeSearchQuery}&quot;
+            </span>
           ) : (
-            !isLoading && 'Enter a search term to find and verify news'
+            !isLoading && 'Enter a person, topic, or claim to browse related news'
           )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {filteredArticles.map((article, index) => (
-            <NewsCard key={article.id} article={article} index={index} />
+            <NewsCard
+              key={article.id}
+              article={article}
+              index={index}
+              searchQuery={activeSearchQuery}
+            />
           ))}
         </div>
 
-        {!isLoading && debouncedQuery.trim() && filteredArticles.length === 0 && (
+        {!isLoading && activeSearchQuery && filteredArticles.length === 0 && (
           <div className="text-center py-12 sm:py-16">
             <p className="text-factify-gray-dark">No articles match your search criteria.</p>
           </div>

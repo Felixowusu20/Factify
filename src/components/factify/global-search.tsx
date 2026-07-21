@@ -10,25 +10,17 @@ import {
   Newspaper,
   ArrowRight,
   FileText,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useClickOutside } from '@/hooks/use-click-outside';
 import { searchSitePages } from '@/lib/search/site-index';
-import { getVerificationDisplay } from '@/lib/verification/display-labels';
 import type { NewsSearchResult } from '@/types';
 
 interface GlobalSearchProps {
   className?: string;
   inputClassName?: string;
   onNavigate?: () => void;
-}
-
-function TrustIcon({ tone }: { tone: 'positive' | 'caution' }) {
-  if (tone === 'positive') return <CheckCircle2 className="h-3 w-3 text-green-600 shrink-0" />;
-  return <AlertCircle className="h-3 w-3 text-red-600 shrink-0" />;
 }
 
 export default function GlobalSearch({ className, inputClassName, onNavigate }: GlobalSearchProps) {
@@ -194,51 +186,45 @@ export default function GlobalSearch({ className, inputClassName, onNavigate }: 
 
           <div className="p-2">
             <p className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-factify-gray-dark flex items-center gap-2">
-              News results
+              Related news
               {isLoadingNews && <Loader2 className="h-3 w-3 animate-spin" />}
             </p>
 
             {!trimmed && (
               <p className="px-3 py-2 text-xs text-factify-gray-dark">
-                Type to search live news with source checks
+                Type to browse live news stories
               </p>
             )}
 
             {trimmed && !isLoadingNews && newsResults.length === 0 && (
               <p className="px-3 py-2 text-xs text-factify-gray-dark">
-                No news found. Try the Search news action above.
+                No news found. Try Search news or Verify claim above.
               </p>
             )}
 
-            {newsResults.map((article) => {
-              const display = getVerificationDisplay(article.verification);
-              return (
-                <Link
-                  key={article.id}
-                  href={`/search?q=${encodeURIComponent(article.title)}`}
-                  onClick={close}
-                  className="flex gap-3 rounded-lg px-2 py-2 hover:bg-factify-gray/30 transition-colors"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={article.thumbnail}
-                    alt=""
-                    className="h-12 w-12 rounded-md object-cover shrink-0 bg-factify-gray"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-factify-navy line-clamp-2 leading-snug">
-                      {article.title}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <TrustIcon tone={display.tone} />
-                      <span className="text-[10px] text-factify-gray-dark">
-                        {display.badge} ({display.shortMetric})
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+            {newsResults.map((article) => (
+              <button
+                key={article.id}
+                type="button"
+                onClick={() => goToVerify(trimmed)}
+                className="flex w-full gap-3 rounded-lg px-2 py-2 text-left hover:bg-factify-gray/30 transition-colors"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={article.thumbnail}
+                  alt=""
+                  className="h-12 w-12 rounded-md object-cover shrink-0 bg-factify-gray"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-factify-navy line-clamp-2 leading-snug">
+                    {article.title}
+                  </p>
+                  <p className="text-[10px] text-factify-gray-dark mt-1">
+                    Click to verify &quot;{trimmed}&quot;
+                  </p>
+                </div>
+              </button>
+            ))}
 
             {trimmed && newsResults.length > 0 && (
               <button

@@ -47,7 +47,8 @@ export interface NewsArticle {
 }
 
 export interface NewsSearchResult extends NewsArticle {
-  verification: {
+  /** Optional — search cards are news-only; verification runs on /verify. */
+  verification?: {
     classification: 'Real News' | 'Fake News';
     sourceCoverage: number;
     confidence: number;
