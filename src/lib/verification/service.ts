@@ -11,9 +11,11 @@ import { toDisplayVerdict } from '@/lib/verification/display-verdict';
 import {
   buildFactCheckQuery,
   claimLacksSpecificSupport,
+  evidenceCorroboratesClaim,
   evidenceExplicitlySupportsClaim,
+  metricsIndicateTrueSupport,
 } from '@/lib/verification/claim-specificity';
-import type { EvidenceItem, VerificationReport, VerificationSource } from '@/types';
+import type { EvidenceItem, RiskLevel, VerificationReport, VerificationSource } from '@/types';
 
 const verificationSchema = z.object({
   summary: z
@@ -123,17 +125,24 @@ function buildSourcesForVerdict(
   verdict: FinalVerdict,
   analysis: z.infer<typeof verificationSchema>,
   claim: string,
-  evidence: EvidenceItem[]
+  evidence: EvidenceItem[],
+  trustMetrics = false
 ): VerificationSource[] {
   if (verdict === 'True') {
-    // Only keep fresh, claim-specific support — never old/related coverage.
+    // Prefer strict claim-specific support; when metrics already look strong, also keep
+    // recognized corroborating outlets so real news is not emptied into a False override.
     const fromAi = analysis.supportingSources
       .filter((s) => s.url)
       .map((s) => {
         const matched = evidence.find((e) => e.url.split('?')[0] === s.url.split('?')[0]);
         return { source: s, matched };
       })
-      .filter(({ matched }) => matched && evidenceExplicitlySupportsClaim(claim, matched))
+      .filter(({ matched }) => {
+        if (!matched) return false;
+        if (evidenceExplicitlySupportsClaim(claim, matched)) return true;
+        if (trustMetrics && evidenceCorroboratesClaim(claim, matched)) return true;
+        return false;
+      })
       .map(({ source }, i) =>
         toVerificationSource(
           { url: source.url, stance: 'Supports Claim', excerpt: source.excerpt },
@@ -141,6 +150,26 @@ function buildSourcesForVerdict(
           i
         )
       );
+
+    if (fromAi.length > 0) return fromAi;
+
+    if (trustMetrics) {
+      const fromEvidence = evidence
+        .filter(
+          (item) =>
+            evidenceExplicitlySupportsClaim(claim, item) || evidenceCorroboratesClaim(claim, item)
+        )
+        .slice(0, 8)
+        .map((item, i) =>
+          toVerificationSource(
+            { url: item.url, stance: 'Supports Claim', excerpt: item.excerpt || item.title },
+            evidence,
+            i
+          )
+        );
+      if (fromEvidence.length > 0) return fromEvidence;
+    }
+
     return fromAi;
   }
 
@@ -222,38 +251,89 @@ CRITICAL ACCURACY RULES:
    - True: "Multiple trusted outlets confirm the reported event; this claim is true."
 12. aiExplanation: short overview explaining the finding and what is actually happening.
 13. confidence/sourceCoverage/evidenceStrength are integers 0-100.
-14. Do not invent quotes. Prefer mainstream/government/official sources when present.`;
+14. Keep metrics consistent with the verdict:
+   - True + Low risk → confidence, sourceCoverage, and evidenceStrength should usually be high (typically 70+).
+   - False → do not report very high confidence/coverage/evidence with Low risk unless clarifying sources are strong but the exact claim is still unsupported.
+15. Do not invent quotes. Prefer mainstream/government/official sources when present.`;
 }
 
 /**
- * Never promote True unless the model found claim-specific support.
- * This prevents related Mars/NASA coverage from flipping False claims to True.
+ * Guard True verdicts without discarding well-corroborated real news.
+ * Strong Confidence / Coverage / Evidence / Low Risk can keep True when sources back the claim.
+ * High-specificity fee/date rumors still require exact matching evidence.
  */
 function finalizeVerdict(
   analysis: z.infer<typeof verificationSchema>,
   claim: string,
   evidence: EvidenceItem[]
 ): FinalVerdict {
-  if (analysis.verdict === 'True' && analysis.claimSpecificSupportFound === false) {
-    return 'False';
-  }
-  if (
-    analysis.verdict === 'True' &&
-    analysis.supportingSources.length === 0 &&
-    analysis.clarifyingNews.length > 0
-  ) {
-    return 'False';
-  }
+  if (analysis.verdict !== 'True') return analysis.verdict;
+
+  const metricsStrong = metricsIndicateTrueSupport({
+    confidence: analysis.confidence,
+    sourceCoverage: analysis.sourceCoverage,
+    evidenceStrength: analysis.evidenceStrength,
+    riskLevel: analysis.riskLevel,
+  });
+
   // Hard safety net: fee/date rumors with no exact-matching evidence stay False
-  if (analysis.verdict === 'True' && claimLacksSpecificSupport(claim, evidence)) {
+  if (claimLacksSpecificSupport(claim, evidence)) {
+    return 'False';
+  }
+
+  const explicitSupport = evidence.filter((item) => evidenceExplicitlySupportsClaim(claim, item));
+  const corroboratingSupport = evidence.filter((item) => evidenceCorroboratesClaim(claim, item));
+  const hasSupport = explicitSupport.length > 0 || corroboratingSupport.length > 0;
+
+  // When metrics already indicate a well-supported true claim, trust sources + metrics
+  // instead of brittle wording flags that flip real news to False.
+  if (metricsStrong && hasSupport) {
+    return 'True';
+  }
+
+  if (analysis.claimSpecificSupportFound === false) {
+    return 'False';
+  }
+  if (analysis.supportingSources.length === 0 && analysis.clarifyingNews.length > 0) {
     return 'False';
   }
   // Old / loosely related evidence must not flip a claim to True
-  if (analysis.verdict === 'True') {
-    const freshSupport = evidence.filter((item) => evidenceExplicitlySupportsClaim(claim, item));
-    if (freshSupport.length === 0) return 'False';
+  if (explicitSupport.length === 0 && corroboratingSupport.length === 0) {
+    return 'False';
   }
-  return analysis.verdict;
+  return 'True';
+}
+
+function metricsForVerdict(
+  verdict: FinalVerdict,
+  analysis: z.infer<typeof verificationSchema>,
+  overridden: boolean
+): { confidence: number; riskLevel: RiskLevel; sourceCredibility: number; evidenceStrength: number } {
+  if (!overridden || verdict === analysis.verdict) {
+    return {
+      confidence: analysis.confidence,
+      riskLevel: analysis.riskLevel,
+      sourceCredibility: analysis.sourceCoverage,
+      evidenceStrength: analysis.evidenceStrength,
+    };
+  }
+
+  // Keep displayed metrics consistent with the final True/False decision.
+  if (verdict === 'False') {
+    return {
+      confidence: Math.min(analysis.confidence, 68),
+      riskLevel: analysis.riskLevel === 'Low' ? 'Medium' : analysis.riskLevel,
+      sourceCredibility: Math.min(analysis.sourceCoverage, 55),
+      evidenceStrength: Math.min(analysis.evidenceStrength, 50),
+    };
+  }
+
+  return {
+    confidence: Math.max(analysis.confidence, 78),
+    riskLevel: 'Low',
+    sourceCredibility: Math.max(analysis.sourceCoverage, 72),
+    evidenceStrength: Math.max(analysis.evidenceStrength, 72),
+  };
 }
 
 async function persistReport(
@@ -385,21 +465,48 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
     return persistReport(buildCombinedSourceReport(claim, evidence), mode);
   }
 
-  let verdict = finalizeVerdict(analysis, claim, evidence);
-  let sources = buildSourcesForVerdict(verdict, analysis, claim, evidence);
+  const metricsStrong = metricsIndicateTrueSupport({
+    confidence: analysis.confidence,
+    sourceCoverage: analysis.sourceCoverage,
+    evidenceStrength: analysis.evidenceStrength,
+    riskLevel: analysis.riskLevel,
+  });
 
-  // If True but no fresh claim-specific support survived filtering, force False.
+  let verdict = finalizeVerdict(analysis, claim, evidence);
+  let sources = buildSourcesForVerdict(verdict, analysis, claim, evidence, metricsStrong);
+
+  // If True but no support survived filtering, only force False when metrics are weak
+  // or the claim is a high-specificity rumor without exact matches.
   if (verdict === 'True' && sources.length === 0) {
-    verdict = 'False';
-    sources = buildSourcesForVerdict(verdict, analysis, claim, evidence);
+    if (metricsStrong && !claimLacksSpecificSupport(claim, evidence)) {
+      sources = buildSourcesForVerdict(verdict, analysis, claim, evidence, true);
+    }
+    if (sources.length === 0) {
+      verdict = 'False';
+      sources = buildSourcesForVerdict(verdict, analysis, claim, evidence, false);
+    }
   }
 
-  const aiExplanation = appendBottomLine(analysis.aiExplanation, verdict);
+  const overridden = verdict !== analysis.verdict;
+  const synced = metricsForVerdict(verdict, analysis, overridden);
+
+  const explanationBody =
+    verdict === 'True' && metricsStrong
+      ? [
+          analysis.aiExplanation,
+          `Source check: Confidence ${synced.confidence}%, Recognized-Source Coverage ${synced.sourceCredibility}%, Evidence Strength ${synced.evidenceStrength}%, Risk Level ${synced.riskLevel}. These metrics align with a True verdict based on the outlets reviewed.`,
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+      : analysis.aiExplanation;
+  const aiExplanation = appendBottomLine(explanationBody, verdict);
 
   // Keep overview sentence consistent if we corrected True -> False
   let summary = analysis.summary;
   if (verdict === 'False' && analysis.verdict === 'True') {
     summary = `${claim.replace(/\.$/, '')} is not supported by available evidence; this claim is false.`;
+  } else if (verdict === 'True' && analysis.verdict === 'False' && metricsStrong) {
+    summary = `Available reporting and source metrics support this claim; this claim is true.`;
   }
 
   return persistReport(
@@ -407,10 +514,10 @@ export async function verifyClaim(content: string, mode: string): Promise<Verifi
       claim,
       summary,
       verdict,
-      confidence: analysis.confidence,
-      riskLevel: analysis.riskLevel,
-      sourceCredibility: analysis.sourceCoverage,
-      evidenceStrength: analysis.evidenceStrength,
+      confidence: synced.confidence,
+      riskLevel: synced.riskLevel,
+      sourceCredibility: synced.sourceCredibility,
+      evidenceStrength: synced.evidenceStrength,
       aiExplanation,
       recommendations: analysis.recommendations,
       sources,

@@ -1,7 +1,10 @@
 import type { EvidenceItem, VerificationReport, VerificationSource } from '@/types';
 import { resolveSourceFromUrl } from '@/lib/sources';
 import { appendBottomLine } from '@/lib/verification/bottom-line';
-import { concludeVerdictFromEvidence } from '@/lib/verification/claim-specificity';
+import {
+  concludeVerdictFromEvidence,
+  metricsIndicateTrueSupport,
+} from '@/lib/verification/claim-specificity';
 
 function formatDate(dateStr: string): string {
   try {
@@ -45,39 +48,70 @@ function toSource(
 /**
  * Offline / multi-source fallback analyzer:
  * when Gemini cannot complete the request, combine retrieved news sources
- * and conclude True or False. User-facing copy never mentions quota or AI outages.
+ * and conclude True or False from source coverage + evidence strength metrics.
+ * User-facing copy never mentions quota or AI outages.
  */
 export function buildCombinedSourceReport(
   claim: string,
   evidence: EvidenceItem[]
 ): Omit<VerificationReport, 'id' | 'createdAt'> {
-  const { verdict, supporting, debunking, clarifying, lacksSpecific } = concludeVerdictFromEvidence(
-    claim,
-    evidence
-  );
+  const { verdict: evidenceVerdict, supporting, debunking, clarifying, lacksSpecific } =
+    concludeVerdictFromEvidence(claim, evidence);
 
   const recognizedSupport = supporting.filter((item) => resolveSourceFromUrl(item.url).recognized);
+  const recognizedAll = evidence.filter((item) => resolveSourceFromUrl(item.url).recognized);
 
   const sourceCoverage =
     evidence.length === 0
       ? 0
-      : Math.round(
-          (evidence.filter((e) => resolveSourceFromUrl(e.url).recognized).length / evidence.length) *
-            100
-        );
+      : Math.round((recognizedAll.length / evidence.length) * 100);
 
-  const evidenceStrength =
-    verdict === 'True'
-      ? Math.min(100, supporting.length * 22 + recognizedSupport.length * 10)
-      : Math.min(100, Math.max(45, clarifying.length * 8 + debunking.length * 18));
+  let evidenceStrength =
+    evidenceVerdict === 'True'
+      ? Math.min(100, supporting.length * 22 + recognizedSupport.length * 12)
+      : Math.min(100, Math.max(40, clarifying.length * 6 + debunking.length * 14));
 
-  const confidence =
-    verdict === 'True'
-      ? Math.min(92, 55 + supporting.length * 10 + recognizedSupport.length * 8)
-      : Math.min(92, 62 + debunking.length * 8 + (lacksSpecific ? 12 : 0) + (supporting.length === 0 ? 8 : 0));
+  let confidence =
+    evidenceVerdict === 'True'
+      ? Math.min(98, 58 + supporting.length * 10 + recognizedSupport.length * 10)
+      : Math.min(88, 55 + debunking.length * 8 + (lacksSpecific ? 10 : 0) + (supporting.length === 0 ? 6 : 0));
 
-  const riskLevel =
-    verdict === 'False' ? (debunking.length > 0 || lacksSpecific || supporting.length === 0 ? 'High' : 'Medium') : 'Low';
+  // When recognized outlets corroborate the claim, lift metrics and keep True.
+  if (evidenceVerdict === 'True' && recognizedSupport.length > 0) {
+    confidence = Math.max(confidence, Math.min(98, 70 + recognizedSupport.length * 8));
+    evidenceStrength = Math.max(evidenceStrength, Math.min(98, 65 + supporting.length * 8));
+  }
+
+  let riskLevel: VerificationReport['riskLevel'] =
+    evidenceVerdict === 'False'
+      ? debunking.length > 0 || lacksSpecific || supporting.length === 0
+        ? 'High'
+        : 'Medium'
+      : 'Low';
+
+  let verdict = evidenceVerdict;
+
+  // Align final verdict with the metrics we will show the user.
+  if (
+    metricsIndicateTrueSupport({
+      confidence,
+      sourceCoverage,
+      evidenceStrength,
+      riskLevel,
+    }) &&
+    supporting.length > 0 &&
+    !lacksSpecific &&
+    supporting.length > debunking.length
+  ) {
+    verdict = 'True';
+    riskLevel = 'Low';
+  }
+
+  // If metrics look weak or support is empty, keep False and dial metrics down.
+  if (verdict === 'False') {
+    confidence = Math.min(confidence, supporting.length === 0 ? confidence : 68);
+    if (riskLevel === 'Low') riskLevel = 'Medium';
+  }
 
   const sources: VerificationSource[] =
     verdict === 'True'
@@ -113,8 +147,9 @@ export function buildCombinedSourceReport(
     [
       reasonNote,
       `Factify gathered and combined ${evidence.length} results from ${providers}.`,
+      `Source metrics: Confidence ${confidence}%, Recognized-Source Coverage ${sourceCoverage}%, Evidence Strength ${evidenceStrength}%, Risk Level ${riskLevel}.`,
       verdict === 'True'
-        ? `Claim-specific supporting outlets include: ${supportList}. Only fresh affirmative reporting that matches the exact claim counts as support.`
+        ? `Claim-specific supporting outlets include: ${supportList}. Fresh reporting that matches the claim details counts as support.`
         : `Checked the statement against combined sources: no fresh affirmative confirmation of the exact claim was found. Related or older coverage used as clarifying context includes: ${clarifyList}.`,
       verdict === 'False' && lacksSpecific
         ? 'Because this claim includes specific fees, dates, or absolute wording, Factify required exact matching confirmation. That confirmation was not found.'

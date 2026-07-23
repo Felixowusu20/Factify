@@ -1,4 +1,4 @@
-import type { EvidenceItem } from '@/types';
+import type { EvidenceItem, RiskLevel } from '@/types';
 import { resolveSourceFromUrl } from '@/lib/sources';
 
 const MONEY_RE = /\$\s?(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s?(?:usd|dollars?)\b/gi;
@@ -40,6 +40,18 @@ const STOP = new Set([
   'reports',
 ]);
 
+/** Strong metric profile that should keep a True verdict for corroborated real news. */
+export function metricsIndicateTrueSupport(metrics: {
+  confidence: number;
+  sourceCoverage: number;
+  evidenceStrength: number;
+  riskLevel: RiskLevel | string;
+}): boolean {
+  const { confidence, sourceCoverage, evidenceStrength, riskLevel } = metrics;
+  if (riskLevel === 'High' || riskLevel === 'Critical') return false;
+  return confidence >= 75 && sourceCoverage >= 70 && evidenceStrength >= 70;
+}
+
 export function extractMoneyAmounts(text: string): string[] {
   const amounts = new Set<string>();
   for (const match of text.matchAll(MONEY_RE)) {
@@ -66,16 +78,16 @@ export function looksLikeDebunk(text: string): boolean {
   );
 }
 
-/** Viral claim restatements must never count as proof. */
+/** Viral claim restatements must never count as proof. Avoid bare "social media" — real news mentions it often. */
 export function looksLikeRumorRestatement(text: string): boolean {
-  return /\b(viral|allegedly|rumour|rumor|circulating|unverified|social media|users? (say|claim)|is it true|whatsapp.?message|forwarded|chain message|claim that|claims that|supposedly|purportedly)\b/i.test(
+  return /\b(viral (claim|post|message|rumour|rumor)|allegedly circulating|rumour|rumor circulating|unverified claim|users? (say|claim) that|is it true|whatsapp.?message|forwarded|chain message|claim that|claims that|supposedly|purportedly)\b/i.test(
     text
   );
 }
 
 /** True support needs affirmative reporting, not topic overlap. */
 export function looksLikeAffirmativeReporting(text: string): boolean {
-  return /\b(officially|announces|announced|confirmed|confirms|confirmation|will (begin|start|charge|require|introduce)|has (begun|started|announced|confirmed)|introduces|introduced|approved|rolled out|begins? charging|according to (an? )?(official|spokesperson|nasa|meta|whatsapp|government))\b/i.test(
+  return /\b(officially|announces|announced|confirmed|confirms|confirmation|will (begin|start|charge|require|introduce)|has (begun|started|announced|confirmed)|introduces|introduced|approved|rolled out|begins? charging|according to (an? )?(official|spokesperson|nasa|meta|whatsapp|government)|reports? that|said that|signed|passes?|passed|elected|wins?|won|launches?|launched|reveals?|revealed|states that|stated that|declares?|declared|agrees? to|agreed to|implements?|implemented)\b/i.test(
     text
   );
 }
@@ -91,6 +103,7 @@ export function isHighSpecificityClaim(claim: string): boolean {
 }
 
 function parsePublishedAt(value: string): Date | null {
+  if (!value?.trim()) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -103,10 +116,11 @@ function claimTokens(claim: string): string[] {
     .filter((w) => w.length > 3 && !STOP.has(w));
 }
 
-/** Old / outdated articles must not count as support for a new claim. */
+/** Old / outdated articles must not count as support for a new claim. Missing dates are allowed. */
 export function isFreshEnoughToSupport(claim: string, item: EvidenceItem, now = new Date()): boolean {
   const published = parsePublishedAt(item.publishedAt);
-  if (!published) return false;
+  // Many search APIs omit dates — do not reject real coverage solely for that.
+  if (!published) return true;
 
   const ageMs = now.getTime() - published.getTime();
   const ageDays = ageMs / (1000 * 60 * 60 * 24);
@@ -158,8 +172,22 @@ function matchesClaimSpecifics(claim: string, haystack: string): boolean {
 }
 
 /**
+ * Soft corroboration: recognized outlet covers the same actors/action without needing
+ * perfect "announced/confirmed" wording. Used when metrics already look strong.
+ */
+export function evidenceCorroboratesClaim(claim: string, item: EvidenceItem): boolean {
+  const haystack = `${item.title} ${item.excerpt}`.toLowerCase();
+  if (looksLikeDebunk(haystack)) return false;
+  if (looksLikeRumorRestatement(haystack)) return false;
+  if (!isFreshEnoughToSupport(claim, item)) return false;
+  if (!hasClaimEntityOverlap(claim, haystack)) return false;
+  if (!matchesClaimSpecifics(claim, haystack)) return false;
+  return true;
+}
+
+/**
  * Evidence supports a claim only when:
- * - it is fresh enough
+ * - it is fresh enough (or date is unknown)
  * - key claim details match
  * - it uses affirmative reporting language
  * - it is NOT a debunk, rumor restatement, or previously circulating claim rewrite
@@ -191,12 +219,14 @@ export function evidenceExplicitlySupportsClaim(claim: string, item: EvidenceIte
 export function claimLacksSpecificSupport(claim: string, evidence: EvidenceItem[]): boolean {
   if (!isHighSpecificityClaim(claim)) return false;
   if (evidence.length === 0) return true;
-  return !evidence.some((item) => evidenceExplicitlySupportsClaim(claim, item));
+  return !evidence.some(
+    (item) => evidenceExplicitlySupportsClaim(claim, item) || evidenceCorroboratesClaim(claim, item)
+  );
 }
 
 /**
  * Decide True/False from combined sources.
- * Default False — True only with clear affirmative, claim-specific support.
+ * Default False — True with clear support, or strong recognized-source corroboration.
  */
 export function concludeVerdictFromEvidence(
   claim: string,
@@ -209,30 +239,51 @@ export function concludeVerdictFromEvidence(
   lacksSpecific: boolean;
 } {
   const supporting = evidence.filter((item) => evidenceExplicitlySupportsClaim(claim, item));
+  const corroborating = evidence.filter(
+    (item) =>
+      !supporting.includes(item) &&
+      evidenceCorroboratesClaim(claim, item) &&
+      resolveSourceFromUrl(item.url).recognized
+  );
+  const effectiveSupport = [...supporting, ...corroborating];
   const debunking = evidence.filter((item) => looksLikeDebunk(`${item.title} ${item.excerpt}`));
-  const clarifying = evidence.filter((item) => !supporting.includes(item));
+  const clarifying = evidence.filter((item) => !effectiveSupport.includes(item));
   const lacksSpecific = claimLacksSpecificSupport(claim, evidence);
-  const recognizedSupport = supporting.filter((item) => resolveSourceFromUrl(item.url).recognized);
+  const recognizedSupport = effectiveSupport.filter((item) => resolveSourceFromUrl(item.url).recognized);
 
   // Default False. Related coverage / viral restatements are not proof.
   let verdict: 'True' | 'False' = 'False';
 
   const strongSupport =
-    supporting.length >= 2 || (supporting.length >= 1 && recognizedSupport.length >= 1);
+    supporting.length >= 2 ||
+    (supporting.length >= 1 && recognizedSupport.length >= 1) ||
+    (corroborating.length >= 2 && supporting.length + corroborating.length > debunking.length) ||
+    (corroborating.length >= 1 &&
+      recognizedSupport.length >= 1 &&
+      effectiveSupport.length > debunking.length);
 
-  if (!lacksSpecific && strongSupport && supporting.length > debunking.length) {
+  if (!lacksSpecific && strongSupport && effectiveSupport.length > debunking.length) {
     verdict = 'True';
   }
 
-  if (debunking.length > 0 && supporting.length <= debunking.length) {
+  if (debunking.length > 0 && effectiveSupport.length <= debunking.length) {
     verdict = 'False';
   }
 
-  if (lacksSpecific || supporting.length === 0) {
+  // Only force False for empty support when high-specificity claims lack exact matches.
+  if (lacksSpecific) {
+    verdict = 'False';
+  } else if (effectiveSupport.length === 0) {
     verdict = 'False';
   }
 
-  return { verdict, supporting, debunking, clarifying, lacksSpecific };
+  return {
+    verdict,
+    supporting: effectiveSupport.length > 0 ? effectiveSupport : supporting,
+    debunking,
+    clarifying,
+    lacksSpecific,
+  };
 }
 
 export function buildFactCheckQuery(claim: string): string {

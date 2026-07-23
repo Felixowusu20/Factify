@@ -1,8 +1,10 @@
 import type { EvidenceItem, RiskLevel, Verdict } from '@/types';
 import { resolveSourceFromUrl } from '@/lib/sources';
 import {
+  evidenceCorroboratesClaim,
   evidenceExplicitlySupportsClaim,
   looksLikeDebunk,
+  metricsIndicateTrueSupport,
 } from '@/lib/verification/claim-specificity';
 
 export type NewsClassification = 'Real News' | 'Fake News';
@@ -72,7 +74,10 @@ export function quickVerifyArticle(
     return titleSimilarity(claim, item.title) >= 0.28;
   });
 
-  const supporting = related.filter((item) => evidenceExplicitlySupportsClaim(claim, item));
+  const supporting = related.filter(
+    (item) =>
+      evidenceExplicitlySupportsClaim(claim, item) || evidenceCorroboratesClaim(claim, item)
+  );
   const debunking = related.filter((item) => looksLikeDebunk(`${item.title} ${item.excerpt}`));
 
   const recognizedSources = related.filter((item) => resolveSourceFromUrl(item.url).recognized);
@@ -88,9 +93,20 @@ export function quickVerifyArticle(
     supporting.length * 22 + Math.max(0, distinctDomains - 1) * 8
   );
   const confidence = Math.min(100, Math.round(sourceCoverage * 0.3 + evidenceStrength * 0.7));
+  const riskLevel: RiskLevel =
+    supporting.length > debunking.length && supporting.length > 0 ? 'Low' : 'High';
 
-  // Require claim-specific support (exact fee/date/details), not related brand news.
-  if (supporting.length >= 2 || (supporting.length >= 1 && recognizedSources.length >= 1)) {
+  // Require claim-specific support, or strong recognized-source metrics for real news.
+  const strongSupport =
+    supporting.length >= 2 || (supporting.length >= 1 && recognizedSources.length >= 1);
+  const metricsStrong = metricsIndicateTrueSupport({
+    confidence: Math.max(confidence, sourceCoverage >= 70 ? 78 : confidence),
+    sourceCoverage,
+    evidenceStrength: Math.max(evidenceStrength, supporting.length > 0 ? 72 : evidenceStrength),
+    riskLevel: strongSupport ? 'Low' : riskLevel,
+  });
+
+  if (strongSupport || (metricsStrong && supporting.length > debunking.length)) {
     return {
       classification: 'Real News',
       sourceCoverage: Math.max(sourceCoverage, 60),
