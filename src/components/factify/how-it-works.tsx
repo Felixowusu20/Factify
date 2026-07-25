@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { FileText, Brain, FileCheck, Newspaper } from 'lucide-react';
+import { FileText, FileCheck, Newspaper } from 'lucide-react';
 
 const steps = [
   {
