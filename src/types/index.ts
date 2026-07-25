@@ -151,6 +151,8 @@ export interface CMSSiteSettings {
   tagline: string;
   heroHeadline: string;
   heroSubheadline: string;
+  /** YouTube/Vimeo link or direct .mp4 URL for the "how to use the verifier" video. Empty = show the default animated card. */
+  heroVideoUrl: string;
   ctaHeadline: string;
   ctaButtonText: string;
   statVerifications: number;
@@ -189,4 +191,5 @@ export interface EvidenceItem {
   excerpt: string;
   imageUrl?: string;
   provider: 'newsapi' | 'gnews' | 'bing' | 'tavily';
+  category?: string;
 }

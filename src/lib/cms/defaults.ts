@@ -6,6 +6,7 @@ export const defaultSiteSettings: CMSSiteSettings = {
   heroHeadline: 'Verify News Before You Believe It',
   heroSubheadline:
     'Factify uses AI and trusted news sources to analyze articles, claims, and URLs, helping you identify misinformation and discover the truth behind every story.',
+  heroVideoUrl: '',
   ctaHeadline: 'Discover the Truth Behind Every Story',
   ctaButtonText: 'Start Verifying News',
   statVerifications: 0,
@@ -28,6 +29,7 @@ export const defaultCmsPages: Omit<CMSPage, 'id' | 'lastUpdated'>[] = [
     fields: [
       { id: 'home-hero-headline', key: 'heroHeadline', label: 'Hero Headline', type: 'text', value: defaultSiteSettings.heroHeadline },
       { id: 'home-hero-sub', key: 'heroSubheadline', label: 'Hero Subheadline', type: 'textarea', value: defaultSiteSettings.heroSubheadline },
+      { id: 'home-hero-video', key: 'heroVideoUrl', label: 'How-To Video URL (YouTube, Vimeo, or .mp4 — empty shows the default card)', type: 'text', value: defaultSiteSettings.heroVideoUrl },
       { id: 'home-cta-headline', key: 'ctaHeadline', label: 'CTA Headline', type: 'text', value: defaultSiteSettings.ctaHeadline },
       { id: 'home-cta-btn', key: 'ctaButtonText', label: 'CTA Button Text', type: 'text', value: defaultSiteSettings.ctaButtonText },
     ],

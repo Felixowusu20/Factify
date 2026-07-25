@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { searchNewsArticles } from '@/lib/news/search';
+import { getDefaultNewsArticles, searchNewsArticles } from '@/lib/news/search';
 
 export const maxDuration = 60;
 
@@ -9,11 +9,10 @@ export async function GET(request: Request) {
     const query = searchParams.get('q') ?? '';
     const category = searchParams.get('category') ?? 'All';
 
-    if (!query.trim()) {
-      return NextResponse.json([]);
-    }
+    const articles = query.trim()
+      ? await searchNewsArticles(query.trim(), category)
+      : await getDefaultNewsArticles(category);
 
-    const articles = await searchNewsArticles(query.trim(), category);
     return NextResponse.json(articles);
   } catch (error) {
     console.error('News search error:', error);

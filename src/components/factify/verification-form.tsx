@@ -59,17 +59,17 @@ export default function VerificationForm({
   const activeMode = modes.find((m) => m.id === mode)!;
 
   return (
-    <div className="rounded-xl border border-factify-gray bg-white p-6 shadow-factify-sm">
-      <h2 className="text-lg font-semibold text-factify-navy mb-4">Verify News</h2>
+    <div className="rounded-xl border border-factify-gray bg-white p-5 shadow-factify-sm">
+      <h2 className="text-lg font-semibold text-factify-navy mb-3">Verify News</h2>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
         {modes.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => setMode(m.id)}
             className={cn(
-              'flex flex-col items-center gap-2 p-3 rounded-lg border text-xs font-medium transition-all',
+              'flex flex-col items-center gap-1.5 p-2.5 rounded-lg border text-xs font-medium transition-all',
               mode === m.id
                 ? 'border-factify-gold bg-factify-gold/10 text-factify-navy'
                 : 'border-factify-gray text-factify-gray-dark hover:border-factify-navy/20'
@@ -86,7 +86,7 @@ export default function VerificationForm({
         <textarea
           {...register('content', { required: 'Please enter content to verify' })}
           placeholder={activeMode.placeholder}
-          rows={6}
+          rows={4}
           className="w-full rounded-lg border border-factify-gray bg-white px-4 py-3 text-sm text-factify-navy placeholder:text-factify-gray-dark/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-factify-gold focus-visible:border-factify-gold resize-none transition-colors"
           aria-label="Content to verify"
         />
@@ -94,7 +94,7 @@ export default function VerificationForm({
           <p className="text-sm text-factify-error mt-1">{errors.content.message}</p>
         )}
 
-        <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }} className="mt-4">
+        <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }} className="mt-3">
           <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
             {isLoading ? (
               <>

@@ -15,7 +15,8 @@ interface AdminShellProps {
 
 export default function AdminShell({ children, title, description }: AdminShellProps) {
   const router = useRouter();
-  const { isAuthenticated, isLoading, checkSession, loadCmsData } = useAdminStore();
+  const { isAuthenticated, isLoading, checkSession, checkSetupRequired, loadCmsData } =
+    useAdminStore();
 
   useEffect(() => {
     checkSession();
@@ -28,10 +29,19 @@ export default function AdminShell({ children, title, description }: AdminShellP
   }, [isAuthenticated, loadCmsData]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.replace('/admin/login');
-    }
-  }, [isAuthenticated, isLoading, router]);
+    if (isLoading || isAuthenticated) return;
+
+    let cancelled = false;
+    (async () => {
+      const needsSetup = await checkSetupRequired();
+      if (cancelled) return;
+      router.replace(needsSetup ? '/admin/setup' : '/admin/login');
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isLoading, checkSetupRequired, router]);
 
   if (isLoading || !isAuthenticated) {
     return (

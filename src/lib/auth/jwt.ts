@@ -10,12 +10,16 @@ export interface AdminSession {
   role: string;
 }
 
-function getSecret() {
+export function assertAuthSecret() {
   const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
   if (!secret) {
-    throw new Error('AUTH_SECRET environment variable is required');
+    throw new Error('AUTH_SECRET_MISSING');
   }
-  return new TextEncoder().encode(secret);
+  return secret;
+}
+
+function getSecret() {
+  return new TextEncoder().encode(assertAuthSecret());
 }
 
 export async function createSessionToken(admin: AdminSession) {

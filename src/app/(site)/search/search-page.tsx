@@ -3,23 +3,34 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Search as SearchIcon, Filter, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Filter, Loader2, Search as SearchIcon } from 'lucide-react';
 import NewsCard from '@/components/factify/news-card';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { newsSources } from '@/lib/sources';
 import type { NewsSearchResult } from '@/types';
 
 const articleCategories = ['All', 'Politics', 'Business', 'Technology', 'Science', 'Environment', 'Health', 'News'];
 const articleRegions = ['All', 'Global', 'Africa', 'Europe', 'North America', 'Asia'];
+const PAGE_SIZE = 12;
 
-export default function SearchPage() {
+interface SearchPageProps {
+  pageTitle?: string;
+  pageDescription?: string;
+}
+
+export default function SearchPage({
+  pageTitle = 'Search News',
+  pageDescription = 'Browse the latest headlines below, or search a topic. Click any card to verify it with Factify.',
+}: SearchPageProps) {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
   const [query, setQuery] = useState(initialQuery);
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [category, setCategory] = useState('All');
   const [source, setSource] = useState('All');
   const [region, setRegion] = useState('All');
+  const [page, setPage] = useState(1);
   const [articles, setArticles] = useState<NewsSearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -33,19 +44,21 @@ export default function SearchPage() {
   }, [query]);
 
   useEffect(() => {
-    if (!debouncedQuery.trim()) {
-      setArticles([]);
-      return;
-    }
+    setPage(1);
+  }, [debouncedQuery, category, source, region]);
 
+  useEffect(() => {
     const fetchArticles = async () => {
       setIsLoading(true);
       try {
-        const params = new URLSearchParams({ q: debouncedQuery, category });
+        const params = new URLSearchParams({ category });
+        if (debouncedQuery.trim()) {
+          params.set('q', debouncedQuery.trim());
+        }
         const res = await fetch(`/api/news/search?${params}`);
         if (res.ok) {
           const data = await res.json();
-          setArticles(data);
+          setArticles(Array.isArray(data) ? data : []);
         }
       } finally {
         setIsLoading(false);
@@ -63,7 +76,20 @@ export default function SearchPage() {
     });
   }, [articles, source, region]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredArticles.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageArticles = filteredArticles.slice(pageStart, pageStart + PAGE_SIZE);
+  const showingFrom = filteredArticles.length === 0 ? 0 : pageStart + 1;
+  const showingTo = Math.min(pageStart + PAGE_SIZE, filteredArticles.length);
+
   const activeSearchQuery = debouncedQuery.trim() || query.trim();
+  const isBrowsingDefaults = !activeSearchQuery;
+
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className="py-8 sm:py-12 lg:py-16 bg-factify-gray/20 min-h-screen">
@@ -73,11 +99,8 @@ export default function SearchPage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 px-1"
         >
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-factify-navy mb-3">Search News</h1>
-          <p className="text-sm sm:text-base text-factify-gray-dark">
-            Browse live stories that mention your topic. Click any card to verify your exact search
-            claim with Factify.
-          </p>
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-factify-navy mb-3">{pageTitle}</h1>
+          <p className="text-sm sm:text-base text-factify-gray-dark">{pageDescription}</p>
         </motion.div>
 
         <div className="max-w-3xl mx-auto mb-6 sm:mb-8">
@@ -144,20 +167,30 @@ export default function SearchPage() {
           {isLoading && (
             <span className="inline-flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Searching live sources...
+              {isBrowsingDefaults ? 'Loading latest headlines...' : 'Searching live sources...'}
             </span>
           )}
-          {!isLoading && activeSearchQuery ? (
+          {!isLoading && filteredArticles.length > 0 && (
             <span>
-              Showing {filteredArticles.length} related stories for &quot;{activeSearchQuery}&quot;
+              Showing {showingFrom}–{showingTo} of {filteredArticles.length}{' '}
+              {isBrowsingDefaults
+                ? category === 'All'
+                  ? 'headlines across all categories'
+                  : `${category.toLowerCase()} headlines`
+                : `stories for "${activeSearchQuery}"`}
             </span>
-          ) : (
-            !isLoading && 'Enter a person, topic, or claim to browse related news'
+          )}
+          {!isLoading && filteredArticles.length === 0 && (
+            <span>
+              {isBrowsingDefaults
+                ? 'No headlines loaded yet'
+                : `No stories found for "${activeSearchQuery}"`}
+            </span>
           )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-          {filteredArticles.map((article, index) => (
+          {pageArticles.map((article, index) => (
             <NewsCard
               key={article.id}
               article={article}
@@ -167,9 +200,63 @@ export default function SearchPage() {
           ))}
         </div>
 
-        {!isLoading && activeSearchQuery && filteredArticles.length === 0 && (
+        {!isLoading && filteredArticles.length === 0 && (
           <div className="text-center py-12 sm:py-16">
-            <p className="text-factify-gray-dark">No articles match your search criteria.</p>
+            <p className="text-factify-gray-dark">
+              {isBrowsingDefaults
+                ? 'No headlines available right now. Try searching for a topic.'
+                : 'No articles match your search criteria.'}
+            </p>
+          </div>
+        )}
+
+        {!isLoading && filteredArticles.length > PAGE_SIZE && (
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-sm text-factify-gray-dark">
+              Page {currentPage} of {totalPages}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => goToPage(currentPage - 1)}
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Previous
+              </Button>
+              <div className="hidden sm:flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    type="button"
+                    onClick={() => goToPage(pageNumber)}
+                    className={`h-9 min-w-9 rounded-lg px-2 text-sm font-semibold transition-colors ${
+                      pageNumber === currentPage
+                        ? 'bg-factify-navy text-white'
+                        : 'border border-factify-gray bg-white text-factify-navy hover:bg-factify-gray/40'
+                    }`}
+                    aria-current={pageNumber === currentPage ? 'page' : undefined}
+                    aria-label={`Go to page ${pageNumber}`}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={currentPage >= totalPages}
+                onClick={() => goToPage(currentPage + 1)}
+                aria-label="Next page"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         )}
       </div>

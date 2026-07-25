@@ -95,6 +95,7 @@ model SiteSettings {
   tagline           String
   heroHeadline      String
   heroSubheadline   String @db.Text
+  heroVideoUrl      String @default("")
   ctaHeadline       String
   ctaButtonText     String
   statVerifications Int

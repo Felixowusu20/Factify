@@ -71,6 +71,7 @@ export function mapDbSettingsToTpl(settings: DbSettings): CMSSiteSettings {
     tagline: settings.tagline,
     heroHeadline: settings.heroHeadline,
     heroSubheadline: settings.heroSubheadline,
+    heroVideoUrl: settings.heroVideoUrl ?? '',
     ctaHeadline: settings.ctaHeadline,
     ctaButtonText: settings.ctaButtonText,
     statVerifications: settings.statVerifications,

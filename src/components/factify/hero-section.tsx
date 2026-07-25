@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Shield, CheckCircle2, Globe, Brain, Search, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchBar from './search-bar';
+import { resolveVideoPlayback } from '@/lib/media/video-url';
 import type { CMSSiteSettings, PlatformStats } from '@/types';
 
 interface HeroSectionProps {
@@ -14,7 +15,11 @@ interface HeroSectionProps {
 
 export default function HeroSection({ settings, stats }: HeroSectionProps) {
   const headline = settings?.heroHeadline ?? 'Verify News Before You Believe It';
-  const subheadline = settings?.heroSubheadline ?? 'Factify uses AI and trusted news sources to analyze articles, claims, and URLs, helping you identify misinformation and discover the truth behind every story.';
+  const subheadline =
+    settings?.heroSubheadline ??
+    'Factify uses AI and trusted news sources to analyze articles, claims, and URLs, helping you identify misinformation and discover the truth behind every story.';
+  const videoUrl = settings?.heroVideoUrl?.trim() ?? '';
+  const playback = videoUrl ? resolveVideoPlayback(videoUrl) : null;
   const processSteps = [
     { icon: Search, label: 'Search live evidence providers' },
     { icon: Globe, label: 'Compare independent reporting' },
@@ -43,7 +48,9 @@ export default function HeroSection({ settings, stats }: HeroSectionProps) {
               )}
             </h1>
 
-            <p className="mt-4 sm:mt-6 text-base sm:text-lg text-factify-gray-dark leading-relaxed max-w-xl">{subheadline}</p>
+            <p className="mt-4 sm:mt-6 text-base sm:text-lg text-factify-gray-dark leading-relaxed max-w-xl">
+              {subheadline}
+            </p>
 
             <div className="mt-8">
               <SearchBar size="large" />
@@ -83,24 +90,66 @@ export default function HeroSection({ settings, stats }: HeroSectionProps) {
                 <div className="h-3 w-3 rounded-full bg-red-400" />
                 <div className="h-3 w-3 rounded-full bg-yellow-400" />
                 <div className="h-3 w-3 rounded-full bg-green-400" />
-                <span className="ml-2 text-xs text-factify-gray-dark">AI Analysis Engine</span>
+                <span className="ml-2 text-xs text-factify-gray-dark">
+                  {videoUrl ? 'How to Use the Verifier' : 'AI Analysis Engine'}
+                </span>
               </div>
-              <div className="space-y-3">
-                <div className="p-4 rounded-lg bg-factify-navy/5 border border-factify-gray">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="h-2 w-2 rounded-full bg-green-500" />
-                    <p className="text-xs text-factify-gray-dark">
-                      {stats.activeEvidenceProviders} evidence providers connected
-                    </p>
-                  </div>
+              {videoUrl ? (
+                <div className="relative aspect-video overflow-hidden rounded-lg border border-factify-gray bg-factify-navy">
+                  {playback?.embedUrl ? (
+                    <iframe
+                      src={playback.embedUrl}
+                      title="How to use the Factify verifier"
+                      className="absolute inset-0 h-full w-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                    />
+                  ) : playback?.kind === 'file' ? (
+                    <video
+                      src={playback.src}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="absolute inset-0 h-full w-full object-contain"
+                    >
+                      Your browser does not support embedded videos.
+                    </video>
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+                      <p className="text-sm text-white/90">Could not embed this video link.</p>
+                      <a
+                        href={videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-medium text-factify-gold underline"
+                      >
+                        Open video in a new tab
+                      </a>
+                    </div>
+                  )}
                 </div>
-                {processSteps.map(({ icon: Icon, label }) => (
-                  <div key={label} className="flex items-center gap-3 rounded-lg border border-factify-gray px-4 py-3">
-                    <Icon className="h-4 w-4 text-factify-gold" />
-                    <span className="text-sm font-medium text-factify-navy">{label}</span>
+              ) : (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-lg bg-factify-navy/5 border border-factify-gray">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="h-2 w-2 rounded-full bg-green-500" />
+                      <p className="text-xs text-factify-gray-dark">
+                        {stats.activeEvidenceProviders} evidence providers connected
+                      </p>
+                    </div>
                   </div>
-                ))}
-              </div>
+                  {processSteps.map(({ icon: Icon, label }) => (
+                    <div
+                      key={label}
+                      className="flex items-center gap-3 rounded-lg border border-factify-gray px-4 py-3"
+                    >
+                      <Icon className="h-4 w-4 text-factify-gold" />
+                      <span className="text-sm font-medium text-factify-navy">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </motion.div>
         </div>

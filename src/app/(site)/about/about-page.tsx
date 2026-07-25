@@ -48,6 +48,9 @@ interface AboutPageProps {
   teamHeadline: string;
   teamSubheadline: string;
   platformStats: PlatformStats;
+  headline?: string;
+  intro?: string;
+  missionQuote?: string;
 }
 
 export default function AboutPage({
@@ -55,6 +58,9 @@ export default function AboutPage({
   teamHeadline,
   teamSubheadline,
   platformStats,
+  headline = 'Helping You Verify Information Before Believing or Sharing It',
+  intro = 'Factify is an AI-powered news verification platform that analyzes articles, headlines, claims, and URLs using live evidence search, corroboration analysis, and cross-referencing across independent publishers.',
+  missionQuote = 'We believe that access to verified information is a fundamental right in the digital age. Factify exists to protect that right.',
 }: AboutPageProps) {
   const stats = [
     { value: platformStats.verifications, suffix: '', label: 'Completed Verifications' },
@@ -78,12 +84,10 @@ export default function AboutPage({
               Our Mission
             </div>
             <h1 className="text-4xl lg:text-5xl font-bold text-factify-navy mb-6">
-              Helping You Verify Information Before Believing or Sharing It
+              {headline}
             </h1>
             <p className="text-lg text-factify-gray-dark leading-relaxed">
-              Factify is an AI-powered news verification platform that analyzes articles, headlines,
-              claims, and URLs using live evidence search, corroboration analysis, and
-              cross-referencing across independent publishers.
+              {intro}
             </p>
           </motion.div>
         </div>
@@ -157,8 +161,7 @@ export default function AboutPage({
                 </div>
               </div>
               <blockquote className="border-l-4 border-factify-gold pl-4 italic text-factify-navy/80">
-                &ldquo;We believe that access to verified information is a fundamental right in the
-                digital age. Factify exists to protect that right.&rdquo;
+                &ldquo;{missionQuote}&rdquo;
               </blockquote>
               <p className="mt-4 text-sm text-factify-gray-dark">The Factify Team</p>
             </motion.div>

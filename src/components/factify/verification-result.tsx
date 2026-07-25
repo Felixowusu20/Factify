@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle, FileText, Newspaper } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertTriangle, CheckCircle, ChevronDown, FileText, Newspaper } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { VerificationReport } from '@/types';
@@ -33,6 +34,7 @@ function getRiskVariant(risk: string) {
 }
 
 export default function VerificationResult({ report }: VerificationResultProps) {
+  const [sourcesExpanded, setSourcesExpanded] = useState(false);
   const verdict = toDisplayVerdict(report.verdict);
   const VerdictIcon = getVerdictIcon(verdict);
   const supportingSources = getSupportingSources(report.sources);
@@ -90,23 +92,59 @@ export default function VerificationResult({ report }: VerificationResultProps) 
       </div>
 
       {verdict === 'True' ? (
-        <div className="rounded-xl border-2 border-factify-gold/30 bg-factify-gold/5 p-6">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="h-2 w-2 rounded-full bg-factify-gold pulse-gold" />
-            <h3 className="text-lg font-semibold text-factify-navy">Supporting Sources</h3>
-          </div>
-          <p className="text-sm text-factify-gray-dark mb-6">
-            Sources that back this claim.
-          </p>
-          <div className="space-y-4">
-            {supportingSources.length > 0 ? (
-              supportingSources.map((source, index) => (
-                <SourceCard key={source.id} source={source} index={index} />
-              ))
-            ) : (
-              <p className="text-sm text-factify-gray-dark">No supporting source links were attached.</p>
+        <div className="overflow-hidden rounded-xl border border-factify-gold/40 bg-white shadow-factify-sm">
+          <button
+            type="button"
+            onClick={() => setSourcesExpanded((expanded) => !expanded)}
+            aria-expanded={sourcesExpanded}
+            aria-controls="supporting-sources-list"
+            className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-factify-gold/5"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-factify-gold/15">
+              <Newspaper className="h-5 w-5 text-factify-navy" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-factify-navy">Supporting Sources</span>
+                <span className="rounded-full bg-factify-gold/15 px-2 py-0.5 text-xs font-semibold text-factify-navy">
+                  {supportingSources.length}
+                </span>
+              </span>
+              <span className="block text-xs text-factify-gray-dark">
+                {sourcesExpanded ? 'Hide source details' : 'View the evidence backing this claim'}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-5 w-5 shrink-0 text-factify-navy transition-transform ${
+                sourcesExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          <AnimatePresence initial={false}>
+            {sourcesExpanded && (
+              <motion.div
+                id="supporting-sources-list"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.25, ease: 'easeInOut' }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-4 border-t border-factify-gold/20 bg-factify-gold/5 p-4">
+                  {supportingSources.length > 0 ? (
+                    supportingSources.map((source, index) => (
+                      <SourceCard key={source.id} source={source} index={index} />
+                    ))
+                  ) : (
+                    <p className="text-sm text-factify-gray-dark">
+                      No supporting source links were attached.
+                    </p>
+                  )}
+                </div>
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
         </div>
       ) : (
         <div className="rounded-xl border-2 border-red-200 bg-red-50/40 p-6">
