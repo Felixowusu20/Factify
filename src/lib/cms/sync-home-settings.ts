@@ -4,6 +4,7 @@ import type { CMSSiteSettings } from '@/types';
 export const HOME_SETTINGS_FIELD_KEYS: (keyof CMSSiteSettings)[] = [
   'heroHeadline',
   'heroSubheadline',
+  'heroVideoUrl',
   'ctaHeadline',
   'ctaButtonText',
 ];

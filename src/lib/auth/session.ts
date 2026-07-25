@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import { prisma } from '@/lib/db';
 import {
   createSessionToken,
   verifySessionToken,
@@ -41,5 +42,19 @@ export async function getSession(): Promise<AdminSession | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+
+  const session = await verifySessionToken(token);
+  if (!session) return null;
+
+  // Reject cookies for admins that no longer exist (e.g. after reset).
+  const admin = await prisma.admin.findUnique({
+    where: { id: session.id },
+    select: { id: true },
+  });
+  if (!admin) {
+    await clearSessionCookie();
+    return null;
+  }
+
+  return session;
 }

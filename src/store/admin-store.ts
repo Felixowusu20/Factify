@@ -29,6 +29,7 @@ interface AdminStore {
   ) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   loadCmsData: () => Promise<void>;
+  addPageFromTemplate: (template: string) => Promise<CMSPage | null>;
   updatePageField: (pageId: string, fieldId: string, value: string | number) => Promise<boolean>;
   updatePageStatus: (pageId: string, status: 'published' | 'draft') => Promise<boolean>;
   updateArticle: (id: string, data: Partial<CMSArticle>) => Promise<void>;
@@ -149,6 +150,22 @@ export const useAdminStore = create<AdminStore>((set, get) => ({
     });
   },
 
+  addPageFromTemplate: async (template) => {
+    const res = await fetch('/api/cms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resource: 'page', data: { template } }),
+    });
+    if (!res.ok) {
+      toast.error(await parseCmsError(res));
+      return null;
+    }
+    const page = (await res.json()) as CMSPage;
+    set({ pages: [...get().pages, page].sort((a, b) => a.title.localeCompare(b.title)) });
+    toast.success(`${page.title} created — edits will show on ${page.route}`);
+    return page;
+  },
+
   updatePageField: async (pageId, fieldId, value) => {
     const res = await fetch('/api/cms', {
       method: 'PATCH',
@@ -158,6 +175,12 @@ export const useAdminStore = create<AdminStore>((set, get) => ({
     if (res.ok) {
       const page = await res.json();
       set({ pages: get().pages.map((p) => (p.id === pageId ? page : p)) });
+      if (page.slug === 'home') {
+        const settingsRes = await fetch('/api/cms?resource=settings', { cache: 'no-store' });
+        if (settingsRes.ok) {
+          set({ siteSettings: await settingsRes.json() });
+        }
+      }
       return true;
     }
     toast.error(await parseCmsError(res));

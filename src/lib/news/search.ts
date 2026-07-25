@@ -49,6 +49,7 @@ function mergeEvidenceItems(existing: EvidenceItem, incoming: EvidenceItem): Evi
     excerpt: existing.excerpt.length >= incoming.excerpt.length ? existing.excerpt : incoming.excerpt,
     imageUrl: existing.imageUrl || incoming.imageUrl,
     publishedAt: existing.publishedAt || incoming.publishedAt,
+    category: existing.category || incoming.category,
   };
 }
 
@@ -73,7 +74,7 @@ export async function searchNewsApi(query: string): Promise<EvidenceItem[]> {
       q: query,
       language: 'en',
       sortBy: 'publishedAt',
-      pageSize: '10',
+      pageSize: '20',
       from: from.toISOString().slice(0, 10),
       apiKey,
     });
@@ -106,7 +107,7 @@ export async function searchGNews(query: string): Promise<EvidenceItem[]> {
     const params = new URLSearchParams({
       q: query,
       lang: 'en',
-      max: '10',
+      max: '20',
       apikey: apiKey,
     });
     const res = await fetch(`https://gnews.io/api/v4/search?${params}`, {
@@ -137,7 +138,7 @@ export async function searchBing(query: string): Promise<EvidenceItem[]> {
   try {
     const params = new URLSearchParams({
       q: query,
-      count: '10',
+      count: '20',
       mkt: 'en-US',
       freshness: 'Month',
     });
@@ -178,7 +179,7 @@ export async function searchTavily(query: string): Promise<EvidenceItem[]> {
         api_key: apiKey,
         query,
         search_depth: 'advanced',
-        max_results: 10,
+        max_results: 20,
         include_answer: false,
       }),
       next: { revalidate: 300 },
@@ -224,21 +225,157 @@ export async function gatherEvidence(query: string): Promise<EvidenceItem[]> {
       const bHasImage = isValidImageUrl(b.imageUrl) ? 1 : 0;
       return bHasImage - aHasImage;
     })
-    .slice(0, 20);
+    .slice(0, 48);
 }
 
-export async function searchNewsArticles(query: string, category?: string): Promise<NewsSearchResult[]> {
-  const evidence = await gatherEvidence(query);
+async function fetchNewsApiTopHeadlines(category?: string): Promise<EvidenceItem[]> {
+  const apiKey = process.env.NEWS_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const params = new URLSearchParams({
+      language: 'en',
+      pageSize: '12',
+      apiKey,
+    });
+    if (category) params.set('category', category);
+
+    const res = await fetch(`https://newsapi.org/v2/top-headlines?${params}`, {
+      next: { revalidate: 300 },
+    });
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    return (data.articles ?? [])
+      .map((article: NewsApiArticle) => ({
+        title: article.title ?? 'Untitled',
+        url: article.url ?? '',
+        source: article.source?.name ?? extractDomain(article.url ?? ''),
+        domain: extractDomain(article.url ?? ''),
+        publishedAt: article.publishedAt ?? new Date().toISOString(),
+        excerpt: article.description ?? article.content?.slice(0, 300) ?? '',
+        imageUrl: isValidImageUrl(article.urlToImage) ? article.urlToImage : undefined,
+        provider: 'newsapi' as const,
+      }))
+      .filter((item: EvidenceItem) => item.url);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchGNewsTopHeadlines(topic?: string): Promise<EvidenceItem[]> {
+  const apiKey = process.env.GNEWS_API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const params = new URLSearchParams({
+      lang: 'en',
+      max: '10',
+      apikey: apiKey,
+    });
+    if (topic) params.set('topic', topic);
+
+    const res = await fetch(`https://gnews.io/api/v4/top-headlines?${params}`, {
+      next: { revalidate: 300 },
+    });
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    return (data.articles ?? [])
+      .map((article: GNewsArticle) => ({
+        title: article.title ?? 'Untitled',
+        url: article.url ?? '',
+        source: article.source?.name ?? extractDomain(article.url ?? ''),
+        domain: extractDomain(article.url ?? ''),
+        publishedAt: article.publishedAt ?? new Date().toISOString(),
+        excerpt: article.description ?? '',
+        imageUrl: isValidImageUrl(article.image) ? article.image : undefined,
+        provider: 'gnews' as const,
+      }))
+      .filter((item: EvidenceItem) => item.url);
+  } catch {
+    return [];
+  }
+}
+
+/** UI categories → provider category/topic keys used for top-headline fetches. */
+const NEWS_CATEGORY_FEEDS: Array<{
+  label: string;
+  newsApi?: string;
+  gnews?: string;
+  fallbackQuery: string;
+}> = [
+  { label: 'Politics', newsApi: 'general', gnews: 'nation', fallbackQuery: 'politics news' },
+  { label: 'Business', newsApi: 'business', gnews: 'business', fallbackQuery: 'business news' },
+  {
+    label: 'Technology',
+    newsApi: 'technology',
+    gnews: 'technology',
+    fallbackQuery: 'technology news',
+  },
+  { label: 'Science', newsApi: 'science', gnews: 'science', fallbackQuery: 'science news' },
+  {
+    label: 'Environment',
+    newsApi: 'science',
+    gnews: 'science',
+    fallbackQuery: 'environment climate news',
+  },
+  { label: 'Health', newsApi: 'health', gnews: 'health', fallbackQuery: 'health news' },
+  { label: 'News', newsApi: 'general', gnews: 'breaking-news', fallbackQuery: 'world news' },
+];
+
+function withCategory(items: EvidenceItem[], category: string): EvidenceItem[] {
+  return items.map((item) => ({ ...item, category }));
+}
+
+async function fetchCategoryHeadlines(feed: (typeof NEWS_CATEGORY_FEEDS)[number]): Promise<EvidenceItem[]> {
+  const results = await Promise.allSettled([
+    feed.newsApi ? fetchNewsApiTopHeadlines(feed.newsApi) : Promise.resolve([]),
+    feed.gnews ? fetchGNewsTopHeadlines(feed.gnews) : Promise.resolve([]),
+  ]);
+
+  const combined: EvidenceItem[] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      combined.push(...result.value);
+    }
+  }
+
+  let items = dedupeEvidence(combined);
+  if (items.length === 0) {
+    items = await gatherEvidence(feed.fallbackQuery);
+  }
+
+  return withCategory(items.slice(0, 10), feed.label);
+}
+
+function sortEvidence(items: EvidenceItem[]): EvidenceItem[] {
+  return [...items].sort((a, b) => {
+    const aTime = new Date(a.publishedAt).getTime() || 0;
+    const bTime = new Date(b.publishedAt).getTime() || 0;
+    if (bTime !== aTime) return bTime - aTime;
+    const aHasImage = isValidImageUrl(a.imageUrl) ? 1 : 0;
+    const bHasImage = isValidImageUrl(b.imageUrl) ? 1 : 0;
+    return bHasImage - aHasImage;
+  });
+}
+
+async function toNewsSearchResults(
+  evidence: EvidenceItem[],
+  category?: string
+): Promise<NewsSearchResult[]> {
   const { resolveSourceFromUrl } = await import('@/lib/sources');
 
-  const filtered = evidence.filter(
-    (item) =>
-      !category || category === 'All' || item.title.toLowerCase().includes(category.toLowerCase())
-  ).slice(0, 12);
+  const filtered = evidence
+    .filter((item) => {
+      if (!category || category === 'All') return true;
+      if (item.category) return item.category.toLowerCase() === category.toLowerCase();
+      const haystack = `${item.title} ${item.excerpt}`.toLowerCase();
+      return haystack.includes(category.toLowerCase());
+    })
+    .slice(0, 48);
 
-  // Search is a news hub only — no quick verification metrics on cards.
-  // Users verify the exact search claim after clicking a card.
-  const articles = await Promise.all(
+  return Promise.all(
     filtered.map(async (item, index) => {
       const { sourceId } = resolveSourceFromUrl(item.url);
       const thumbnail = await resolveHeadlineImage(item, evidence);
@@ -255,11 +392,74 @@ export async function searchNewsArticles(query: string, category?: string): Prom
           day: 'numeric',
           year: 'numeric',
         }),
-        category: category && category !== 'All' ? category : 'News',
+        category: item.category || (category && category !== 'All' ? category : 'News'),
         region: 'Global',
       };
     })
   );
+}
 
-  return articles;
+/** Latest headlines across every category — shown on /search before a query. */
+export async function getDefaultNewsArticles(category?: string): Promise<NewsSearchResult[]> {
+  const feeds =
+    category && category !== 'All'
+      ? NEWS_CATEGORY_FEEDS.filter((feed) => feed.label === category)
+      : NEWS_CATEGORY_FEEDS;
+
+  const selectedFeeds = feeds.length > 0 ? feeds : NEWS_CATEGORY_FEEDS;
+  const results = await Promise.allSettled(selectedFeeds.map((feed) => fetchCategoryHeadlines(feed)));
+
+  const combined: EvidenceItem[] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      combined.push(...result.value);
+    }
+  }
+
+  let evidence = sortEvidence(dedupeEvidence(combined)).slice(0, 60);
+
+  if (evidence.length === 0) {
+    evidence = withCategory(await gatherEvidence('world news'), 'News');
+  }
+
+  // Interleave categories so "All" isn't dominated by one feed.
+  if (!category || category === 'All') {
+    const byCategory = new Map<string, EvidenceItem[]>();
+    for (const item of evidence) {
+      const key = item.category ?? 'News';
+      const bucket = byCategory.get(key) ?? [];
+      bucket.push(item);
+      byCategory.set(key, bucket);
+    }
+
+    const interleaved: EvidenceItem[] = [];
+    let added = true;
+    while (added && interleaved.length < 48) {
+      added = false;
+      for (const bucket of byCategory.values()) {
+        const next = bucket.shift();
+        if (next) {
+          interleaved.push(next);
+          added = true;
+        }
+      }
+    }
+    evidence = interleaved;
+  }
+
+  return toNewsSearchResults(evidence, category);
+}
+
+export async function searchNewsArticles(query: string, category?: string): Promise<NewsSearchResult[]> {
+  if (!query.trim()) {
+    return getDefaultNewsArticles(category);
+  }
+
+  const searchQuery =
+    category && category !== 'All' ? `${query.trim()} ${category}` : query.trim();
+  const evidence = await gatherEvidence(searchQuery);
+  const tagged = withCategory(evidence, category && category !== 'All' ? category : 'News');
+  // Search is a news hub only — no quick verification metrics on cards.
+  // Users verify the exact search claim after clicking a card.
+  return toNewsSearchResults(tagged, category);
 }

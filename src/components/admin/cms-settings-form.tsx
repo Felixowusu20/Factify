@@ -129,6 +129,21 @@ export default function CMSSettingsForm() {
               className="mt-1.5 w-full rounded-lg border border-factify-gray px-4 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-factify-gold resize-none"
             />
           </div>
+          <div>
+            <Label>How-To Video URL</Label>
+            <Input
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=... or https://.../video.mp4"
+              value={form.heroVideoUrl}
+              onChange={(e) => setForm({ ...form, heroVideoUrl: e.target.value })}
+              className="mt-1.5"
+            />
+            <p className="mt-1.5 text-xs text-factify-gray-dark">
+              Paste a full YouTube link (watch, youtu.be, Shorts, or Live), Vimeo link, or direct
+              .mp4 URL. Leave empty to show the default animated card. You can also set this from
+              CMS → Pages → Home Page.
+            </p>
+          </div>
         </CardContent>
       </Card>
 

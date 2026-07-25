@@ -8,7 +8,7 @@ import {
   mapDbTeamMemberToTpl,
   mapDbSettingsToTpl,
 } from '@/lib/cms/mappers';
-import { defaultSiteSettings } from '@/lib/cms/defaults';
+import { defaultCmsPages, defaultSiteSettings } from '@/lib/cms/defaults';
 import { revalidateCmsPublicPages } from '@/lib/cms/revalidate';
 import { buildHomeSettingsPatch } from '@/lib/cms/sync-home-settings';
 
@@ -84,6 +84,51 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { resource, data } = body;
+
+    if (resource === 'page') {
+      const templateSlug = typeof data?.template === 'string' ? data.template : data?.slug;
+      const template = defaultCmsPages.find((page) => page.slug === templateSlug);
+
+      if (!template) {
+        return NextResponse.json(
+          { error: 'Choose a page template: home, about, verify, or search.' },
+          { status: 400 }
+        );
+      }
+
+      const existing = await prisma.cmsPage.findUnique({ where: { slug: template.slug } });
+      if (existing) {
+        return NextResponse.json(
+          { error: `${template.title} already exists. Open it to edit.` },
+          { status: 409 }
+        );
+      }
+
+      const page = await prisma.cmsPage.create({
+        data: {
+          slug: template.slug,
+          title: template.title,
+          route: template.route,
+          description: template.description,
+          status: 'published',
+          fields: template.fields as object,
+        },
+      });
+
+      if (template.slug === 'home') {
+        const settingsPatch = buildHomeSettingsPatch(
+          template.fields as { key: string; value: string | number }[]
+        );
+        await prisma.siteSettings.upsert({
+          where: { id: 'default' },
+          update: settingsPatch,
+          create: { id: 'default', ...defaultSiteSettings, ...settingsPatch },
+        });
+      }
+
+      revalidateCmsPublicPages();
+      return NextResponse.json(mapDbPageToTpl(page));
+    }
 
     if (resource === 'article') {
       const article = await prisma.cmsArticle.create({

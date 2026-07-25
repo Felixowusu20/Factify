@@ -1,9 +1,23 @@
 import { NextResponse } from 'next/server';
+import { assertAuthSecret } from '@/lib/auth/jwt';
 import { createInitialAdmin, isAdminSetupRequired } from '@/lib/auth/admin-setup';
 import { createSessionToken, setSessionCookie } from '@/lib/auth/session';
 
 export async function POST(request: Request) {
   try {
+    // Fail before writing the admin row so a missing secret cannot orphan an account.
+    try {
+      assertAuthSecret();
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            'AUTH_SECRET is not set. Add it to your .env (openssl rand -base64 32), restart the server, then try again.',
+        },
+        { status: 500 }
+      );
+    }
+
     if (!(await isAdminSetupRequired())) {
       return NextResponse.json(
         { error: 'An admin account already exists. Sign in instead.' },
@@ -46,6 +60,15 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: 'Password must be at least 8 characters' },
           { status: 400 }
+        );
+      }
+      if (error.message === 'AUTH_SECRET_MISSING') {
+        return NextResponse.json(
+          {
+            error:
+              'AUTH_SECRET is not set. Add it to your .env (openssl rand -base64 32), restart the server, then try again.',
+          },
+          { status: 500 }
         );
       }
     }

@@ -6,8 +6,17 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const publicAdminPaths = ['/admin/login', '/admin/setup'];
+  const isPublicAdminPath = publicAdminPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
-  if (pathname.startsWith('/admin') && !publicAdminPaths.some((path) => pathname.startsWith(path))) {
+  // Never bounce /admin/setup away based on a JWT alone — a stale cookie after
+  // admin reset would otherwise block creating new credentials.
+  if (pathname === '/admin/setup' || pathname.startsWith('/admin/setup/')) {
+    const response = NextResponse.next();
+    response.cookies.delete(SESSION_COOKIE);
+    return response;
+  }
+
+  if (pathname.startsWith('/admin') && !isPublicAdminPath) {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
     if (!token) {
       return NextResponse.redirect(new URL('/admin/login', request.url));
@@ -18,7 +27,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (pathname === '/admin/login' || pathname === '/admin/setup') {
+  if (pathname === '/admin/login' || pathname.startsWith('/admin/login/')) {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
     if (token) {
       const session = await verifySessionToken(token);

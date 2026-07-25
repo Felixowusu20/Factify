@@ -143,12 +143,18 @@ export default function AdminLoginForm() {
             </form>
 
             <p className="mt-4 text-xs text-factify-gray-dark leading-relaxed">
-              If you never created an admin account but still see this page, an older database seed may
-              have created one already. Try signing in with your previous credentials, or clear the
-              Admin table in your database and visit{' '}
+              Lost access? Reset the admin from the project root with{' '}
+              <code className="rounded bg-factify-gray/40 px-1 py-0.5 text-[11px]">
+                npm run admin:reset
+              </code>
+              , then open{' '}
               <Link href="/admin/setup" className="text-factify-gold hover:underline">
                 /admin/setup
-              </Link>
+              </Link>{' '}
+              to create new credentials. Or set a password with{' '}
+              <code className="rounded bg-factify-gray/40 px-1 py-0.5 text-[11px]">
+                npm run admin:set-password -- you@email.com &apos;YourPassword&apos;
+              </code>
               .
             </p>
           </div>

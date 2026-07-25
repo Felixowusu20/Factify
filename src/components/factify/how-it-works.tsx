@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { FileText, Brain, FileCheck } from 'lucide-react';
+import { FileText, Brain, FileCheck, Newspaper } from 'lucide-react';
 
 const steps = [
   {
@@ -13,8 +13,8 @@ const steps = [
   },
   {
     step: 2,
-    icon: Brain,
-    title: 'AI Analysis',
+    icon: Newspaper,
+    title: 'Live Source Check',
     description: 'Factify searches connected evidence providers and compares relevant reports from independent publishers.',
     details: [
       'Live evidence search',
